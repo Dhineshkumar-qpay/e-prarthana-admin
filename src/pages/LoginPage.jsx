@@ -7,7 +7,11 @@ const DEFAULT_CREDENTIALS = {
   password: 'admin123',
 };
 
-export function LoginPage({ onLogin, onNotify }) {
+export function LoginPage({
+  onLogin,
+  onNotify,
+  expectedPassword = DEFAULT_CREDENTIALS.password,
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,7 +39,7 @@ export function LoginPage({ onLogin, onNotify }) {
 
     if (
       trimmedUser.toLowerCase() !== DEFAULT_CREDENTIALS.username ||
-      password !== DEFAULT_CREDENTIALS.password
+      password !== expectedPassword
     ) {
       setErrors({
         username: 'Invalid username or password.',

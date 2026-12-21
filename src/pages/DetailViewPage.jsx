@@ -9,6 +9,8 @@ export function DetailViewPage({
   raasiStars,
   monthlyKovils,
   dailyTemples,
+  previewImage,
+  secondaryImage,
   editLabel = 'Edit',
   onBack,
   onEdit,
@@ -284,6 +286,18 @@ export function DetailViewPage({
                       </table>
                     </div>
                   )}
+                </div>
+              )}
+              {previewImage?.src && (
+                <div className="support-payment-pending">
+                  <img src={previewImage.src} alt={previewImage.alt || title} />
+                  <span>{previewImage.label || 'Product Image'}</span>
+                </div>
+              )}
+              {secondaryImage?.src && (
+                <div className="support-payment-pending">
+                  <img src={secondaryImage.src} alt={secondaryImage.alt || title} />
+                  <span>{secondaryImage.label || 'Gallery Image'}</span>
                 </div>
               )}
             </div>

@@ -17,6 +17,7 @@ import {
   PoojaIcon,
   ReportIcon,
   SettingsIcon,
+  ShoppingIcon,
   StarIcon,
   TempleIcon,
   ToolsIcon,
@@ -39,6 +40,8 @@ export function Sidebar({
   templeCount,
   eventCount,
   orderCount,
+  solarLampCount,
+  famousTempleCount,
   festivalCount,
   isOpen,
   onClose,
@@ -57,9 +60,11 @@ export function Sidebar({
     'freebies-downloads',
     'freebies-egreeting',
     'freebies-image-gallery',
-    'freebies-panjchangam',
     'freebies-festivals',
   ].includes(activeMenu);
+  const isShoppingGroupActive =
+    activeMenu === 'shopping-solar-lamps' ||
+    activeMenu === 'shopping-famous-temples';
   const isReportsGroupActive =
     activeMenu === 'admin-approved-orders-by-date-range' ||
     activeMenu === 'admin-order-status-custom-order-nos';
@@ -71,6 +76,7 @@ export function Sidebar({
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [poojaMenuOpen, setPoojaMenuOpen] = useState(false);
   const [freebiesMenuOpen, setFreebiesMenuOpen] = useState(false);
+  const [shoppingMenuOpen, setShoppingMenuOpen] = useState(false);
   const [reportsMenuOpen, setReportsMenuOpen] = useState(true);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(true);
 
@@ -263,7 +269,7 @@ export function Sidebar({
             )}
           </div>
 
-          
+
 
           <div className="sidebar-menu-group">
             <button
@@ -291,7 +297,6 @@ export function Sidebar({
                   ['freebies-downloads', 'Downloads'],
                   ['freebies-egreeting', 'eGreeting'],
                   ['freebies-image-gallery', 'Image Gallery'],
-                  ['freebies-panjchangam', 'Panjchangam'],
                   ['freebies-festivals', 'Festivals'],
                 ].map(([menuId, label]) => (
                   <button
@@ -307,6 +312,55 @@ export function Sidebar({
                     </span>
                   </button>
                 ))}
+              </div>
+            )}
+          </div>
+
+          <div className="sidebar-menu-group">
+            <button
+              type="button"
+              className={`sidebar-nav-item ${isShoppingGroupActive ? 'is-parent-active' : ''}`}
+              onClick={() => setShoppingMenuOpen((prev) => !prev)}
+              aria-expanded={shoppingMenuOpen}
+            >
+              <span className="sidebar-nav-left">
+                <span className="sidebar-icon-box">
+                  <ShoppingIcon className="sidebar-nav-icon" />
+                </span>
+                <span>Shopping</span>
+              </span>
+              <ChevronDownIcon
+                className={`sidebar-chevron ${shoppingMenuOpen ? 'is-open' : ''}`}
+              />
+            </button>
+
+            {shoppingMenuOpen && (
+              <div className="sidebar-submenu" role="group" aria-label="Shopping Submenu">
+                <button
+                  type="button"
+                  className={`sidebar-subitem ${activeMenu === 'shopping-solar-lamps' ? 'is-active' : ''
+                    }`}
+                  onClick={() => handleSelect('shopping-solar-lamps')}
+                >
+                  <span className="sidebar-subitem-left">
+                    <span className="sidebar-sub-dot" aria-hidden="true" />
+                    <span>Solar Lamps</span>
+                  </span>
+                  <span className="sidebar-nav-count">{solarLampCount}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`sidebar-subitem ${activeMenu === 'shopping-famous-temples' ? 'is-active' : ''
+                    }`}
+                  onClick={() => handleSelect('shopping-famous-temples')}
+                >
+                  <span className="sidebar-subitem-left">
+                    <span className="sidebar-sub-dot" aria-hidden="true" />
+                    <span>Famous Temples</span>
+                  </span>
+                  <span className="sidebar-nav-count">{famousTempleCount}</span>
+                </button>
               </div>
             )}
           </div>
@@ -366,6 +420,8 @@ export function Sidebar({
             </span>
             <span className="sidebar-nav-count">{orderCount}</span>
           </button>
+
+
 
           <button
             type="button"

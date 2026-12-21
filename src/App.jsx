@@ -37,6 +37,7 @@ import {
   INITIAL_DAILY_POOJAS,
   INITIAL_FASTING_DAYS,
   INITIAL_EVENTS,
+  INITIAL_FAMOUS_TEMPLES,
   INITIAL_FESTIVALS,
   INITIAL_INVOICE_REPORTS,
   INITIAL_MONTHLY_POOJAS,
@@ -46,6 +47,7 @@ import {
   INITIAL_POOJA_PACKAGES,
   INITIAL_POOJA_SUBCATEGORIES,
   INITIAL_RAASI,
+  INITIAL_SOLAR_LAMPS,
   INITIAL_SPECIFIC_POOJAS,
   INITIAL_STAR_RAASI_POOJAS,
   INITIAL_TEMPLES,
@@ -53,13 +55,18 @@ import {
 } from './data/initialData';
 import { AdminMenuPlaceholderPage } from './pages/AdminMenuPlaceholderPage';
 import { ApprovedOrdersReportPage } from './pages/ApprovedOrdersReportPage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { CustomOrderStatusPage } from './pages/CustomOrderStatusPage';
 import { DespatchMailPage } from './pages/DespatchMailPage';
+import { FamousTempleFormPage } from './pages/FamousTempleFormPage';
+import { FamousTemplesPage } from './pages/FamousTemplesPage';
 import { InvoiceReportPage } from './pages/InvoiceReportPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrderConfirmationMailPage } from './pages/OrderConfirmationMailPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { ShippingAddressLabelsPage } from './pages/ShippingAddressLabelsPage';
+import { SolarLampFormPage } from './pages/SolarLampFormPage';
+import { SolarLampsPage } from './pages/SolarLampsPage';
 import { UpdateWayBillPage } from './pages/UpdateWayBillPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -82,7 +89,10 @@ const STORAGE_KEYS = {
   festivals: 'eprarthana_festivals_v1',
   settings: 'eprarthana_settings_v1',
   wayBillOrders: 'eprarthana_waybill_orders_v1',
+  solarLamps: 'eprarthana_solar_lamps_v1',
+  famousTemples: 'eprarthana_famous_temples_v1',
   auth: 'eprarthana_admin_auth_v1',
+  adminPassword: 'eprarthana_admin_password_v1',
   activeRoute: 'eprarthana_active_menu_v1',
 };
 
@@ -101,12 +111,13 @@ const VALID_BASE_MENUS = [
   'freebies-downloads',
   'freebies-egreeting',
   'freebies-image-gallery',
-  'freebies-panjchangam',
   'freebies-festivals',
   'raasi',
   'temples',
   'events',
   'orders',
+  'shopping-solar-lamps',
+  'shopping-famous-temples',
   'festivals',
   'settings',
   'admin-order-report',
@@ -191,6 +202,14 @@ export function App() {
   const [authUser, setAuthUser] = useState(() =>
     readStoredValue(STORAGE_KEYS.auth, null, false)
   );
+  const [adminPassword, setAdminPassword] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEYS.adminPassword);
+      return saved && saved.length > 0 ? saved : 'admin123';
+    } catch {
+      return 'admin123';
+    }
+  });
   const [activeRoute, setActiveRoute] = useState(getInitialRoute);
   const festivalReturnRoute = activeRoute.startsWith('freebies-festivals')
     ? 'freebies-festivals'
@@ -315,6 +334,12 @@ export function App() {
   const [wayBillOrders, setWayBillOrders] = useState(() =>
     readStoredValue(STORAGE_KEYS.wayBillOrders, INITIAL_WAYBILL_ORDERS)
   );
+  const [solarLamps, setSolarLamps] = useState(() =>
+    readStoredValue(STORAGE_KEYS.solarLamps, INITIAL_SOLAR_LAMPS)
+  );
+  const [famousTemples, setFamousTemples] = useState(() =>
+    readStoredValue(STORAGE_KEYS.famousTemples, INITIAL_FAMOUS_TEMPLES)
+  );
 
   useEffect(() => {
     try {
@@ -363,6 +388,22 @@ export function App() {
       // Ignore storage quota errors
     }
   }, [wayBillOrders]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.solarLamps, JSON.stringify(solarLamps));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [solarLamps]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.famousTemples, JSON.stringify(famousTemples));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [famousTemples]);
 
   useEffect(() => {
     try {
@@ -453,6 +494,16 @@ export function App() {
     }
     setActiveRoute('dashboard');
     showToast('Logged out successfully.', 'success');
+  };
+
+  const handleChangePassword = (nextPassword) => {
+    setAdminPassword(nextPassword);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.adminPassword, nextPassword);
+    } catch {
+      // Ignore storage write errors
+    }
+    showToast('Password updated successfully.', 'success');
   };
 
   const navigateTo = (route) => {
@@ -879,6 +930,54 @@ export function App() {
     showToast(`Updated WayBill / Status for ${updatedOrder.orderNo}.`, 'success');
   };
 
+  const handleSaveSolarLamp = (lampPayload) => {
+    if (lampPayload.id) {
+      setSolarLamps((prev) =>
+        prev.map((item) => (item.id === lampPayload.id ? lampPayload : item))
+      );
+      showToast(`Updated solar lamp "${lampPayload.name}".`, 'success');
+      navigateTo('shopping-solar-lamps');
+      return;
+    }
+
+    const newLamp = {
+      ...lampPayload,
+      id: `sl-${Date.now()}`,
+    };
+    setSolarLamps((prev) => [newLamp, ...prev]);
+    showToast(`Added solar lamp "${lampPayload.name}".`, 'success');
+    navigateTo('shopping-solar-lamps');
+  };
+
+  const handleDeleteSolarLamp = (id, name) => {
+    setSolarLamps((prev) => prev.filter((item) => item.id !== id));
+    showToast(`Deleted solar lamp "${name}".`, 'success');
+  };
+
+  const handleSaveFamousTemple = (templePayload) => {
+    if (templePayload.id) {
+      setFamousTemples((prev) =>
+        prev.map((item) => (item.id === templePayload.id ? templePayload : item))
+      );
+      showToast(`Updated famous temple "${templePayload.templeName}".`, 'success');
+      navigateTo('shopping-famous-temples');
+      return;
+    }
+
+    const newFamousTemple = {
+      ...templePayload,
+      id: `ft-${Date.now()}`,
+    };
+    setFamousTemples((prev) => [newFamousTemple, ...prev]);
+    showToast(`Added famous temple "${templePayload.templeName}".`, 'success');
+    navigateTo('shopping-famous-temples');
+  };
+
+  const handleDeleteFamousTemple = (id, name) => {
+    setFamousTemples((prev) => prev.filter((item) => item.id !== id));
+    showToast(`Deleted famous temple "${name}".`, 'success');
+  };
+
   const routeParts = activeRoute.split('/');
   const baseMenu = routeParts[0];
   const subAction = routeParts[1] || '';
@@ -899,12 +998,13 @@ export function App() {
     'freebies-downloads': 'Freebies — Downloads',
     'freebies-egreeting': 'Freebies — eGreeting',
     'freebies-image-gallery': 'Freebies — Image Gallery',
-    'freebies-panjchangam': 'Freebies — Panjchangam',
     'freebies-festivals': 'Freebies — Festivals',
     raasi: 'Raasi',
     temples: 'Temples',
     events: 'Events',
     orders: 'Orders',
+    'shopping-solar-lamps': 'Shopping — Solar Lamps',
+    'shopping-famous-temples': 'Shopping — Famous Temples',
     festivals: 'Festivals',
     settings: 'Settings',
     'admin-order-report': 'Admin Menu — Order Report',
@@ -1856,6 +1956,151 @@ export function App() {
       );
     }
 
+    if (baseMenu === 'shopping-solar-lamps') {
+      if (subAction === 'add') {
+        return (
+          <SolarLampFormPage
+            key="solar-lamp-add"
+            initialSolarLamp={null}
+            onSave={handleSaveSolarLamp}
+            onCancel={() => navigateTo('shopping-solar-lamps')}
+            onNotify={showToast}
+          />
+        );
+      }
+      if (subAction === 'edit') {
+        const target = solarLamps.find((item) => item.id === editItemId) || null;
+        return (
+          <SolarLampFormPage
+            key={`solar-lamp-edit-${target?.id || 'missing'}`}
+            initialSolarLamp={target}
+            onSave={handleSaveSolarLamp}
+            onCancel={() => navigateTo('shopping-solar-lamps')}
+            onNotify={showToast}
+          />
+        );
+      }
+      if (subAction === 'view') {
+        const target = solarLamps.find((item) => item.id === editItemId) || null;
+        return (
+          <DetailViewPage
+            title={target ? target.name : 'Solar Lamp Details'}
+            subtitle="Shopping • Solar Lamp Details"
+            fields={
+              target
+                ? [
+                  { label: 'Name', value: target.name },
+                  { label: 'Price', value: `₹${target.price}` },
+                  { label: 'Specifications', value: target.specifications, fullWidth: true },
+                ]
+                : []
+            }
+            previewImage={
+              target && target.image
+                ? { src: target.image, alt: target.name, label: 'Solar Lamp Image' }
+                : null
+            }
+            editLabel="Edit Solar Lamp"
+            onBack={() => navigateTo('shopping-solar-lamps')}
+            onEdit={target ? () => navigateTo(`shopping-solar-lamps/edit/${target.id}`) : null}
+            notFoundMessage={
+              target ? '' : 'The requested solar lamp record could not be found.'
+            }
+          />
+        );
+      }
+      return (
+        <SolarLampsPage
+          solarLamps={solarLamps}
+          globalSearch={globalSearch}
+          defaultPageSize={defaultPageSize}
+          onAddSolarLamp={() => navigateTo('shopping-solar-lamps/add')}
+          onViewSolarLamp={(item) => navigateTo(`shopping-solar-lamps/view/${item.id}`)}
+          onEditSolarLamp={(item) => navigateTo(`shopping-solar-lamps/edit/${item.id}`)}
+          onDeleteSolarLamp={handleDeleteSolarLamp}
+        />
+      );
+    }
+
+    if (baseMenu === 'shopping-famous-temples') {
+      if (subAction === 'add') {
+        return (
+          <FamousTempleFormPage
+            key="famous-temple-add"
+            initialFamousTemple={null}
+            onSave={handleSaveFamousTemple}
+            onCancel={() => navigateTo('shopping-famous-temples')}
+            onNotify={showToast}
+          />
+        );
+      }
+      if (subAction === 'edit') {
+        const target = famousTemples.find((item) => item.id === editItemId) || null;
+        return (
+          <FamousTempleFormPage
+            key={`famous-temple-edit-${target?.id || 'missing'}`}
+            initialFamousTemple={target}
+            onSave={handleSaveFamousTemple}
+            onCancel={() => navigateTo('shopping-famous-temples')}
+            onNotify={showToast}
+          />
+        );
+      }
+      if (subAction === 'view') {
+        const target = famousTemples.find((item) => item.id === editItemId) || null;
+        return (
+          <DetailViewPage
+            title={target ? target.templeName : 'Famous Temple Details'}
+            subtitle="Shopping • Most Famous Temples Details"
+            fields={
+              target
+                ? [
+                  { label: 'Temple Name', value: target.templeName },
+                  { label: 'Deity Category', value: target.deityCategory },
+                  { label: 'Pooja Cost', value: `₹${target.poojaCost}` },
+                  { label: 'Lead Time', value: target.leadTime },
+                  { label: 'Main Deity', value: target.mainDeity },
+                  { label: 'Other Deities', value: target.otherDeities || '—' },
+                  { label: 'Location', value: target.location },
+                  { label: 'Nearest Town', value: target.nearestTown },
+                  { label: 'District', value: target.district },
+                  { label: 'State', value: target.state },
+                  { label: 'Description & History', value: target.description, fullWidth: true },
+                ]
+                : []
+            }
+            previewImage={
+              target && target.image
+                ? { src: target.image, alt: target.templeName, label: 'Temple Deity Image' }
+                : null
+            }
+            secondaryImage={
+              target && target.galleryImage
+                ? { src: target.galleryImage, alt: `${target.templeName} Gallery`, label: 'Temple Gallery Image' }
+                : null
+            }
+            editLabel="Edit Famous Temple"
+            onBack={() => navigateTo('shopping-famous-temples')}
+            onEdit={target ? () => navigateTo(`shopping-famous-temples/edit/${target.id}`) : null}
+            notFoundMessage={
+              target ? '' : 'The requested famous temple record could not be found.'
+            }
+          />
+        );
+      }
+      return (
+        <FamousTemplesPage
+          famousTemples={famousTemples}
+          globalSearch={globalSearch}
+          defaultPageSize={defaultPageSize}
+          onAddFamousTemple={() => navigateTo('shopping-famous-temples/add')}
+          onViewFamousTemple={(item) => navigateTo(`shopping-famous-temples/view/${item.id}`)}
+          onEditFamousTemple={(item) => navigateTo(`shopping-famous-temples/edit/${item.id}`)}
+          onDeleteFamousTemple={handleDeleteFamousTemple}
+        />
+      );
+    }
+
     if (baseMenu === 'admin-invoice-document') {
       return (
         <InvoiceReportPage
@@ -1920,6 +2165,16 @@ export function App() {
       );
     }
 
+    if (baseMenu === 'admin-change-password') {
+      return (
+        <ChangePasswordPage
+          currentPassword={adminPassword}
+          onChangePassword={handleChangePassword}
+          onNotify={showToast}
+        />
+      );
+    }
+
     if (baseMenu.startsWith('admin-')) {
       return <AdminMenuPlaceholderPage title={pageMetaMap[baseMenu]} />;
     }
@@ -1943,7 +2198,11 @@ export function App() {
   if (!authUser) {
     return (
       <>
-        <LoginPage onLogin={handleLogin} onNotify={showToast} />
+        <LoginPage
+          onLogin={handleLogin}
+          onNotify={showToast}
+          expectedPassword={adminPassword}
+        />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
     );
@@ -1966,6 +2225,8 @@ export function App() {
         templeCount={temples.length}
         eventCount={events.length}
         orderCount={INITIAL_ORDERS.length}
+        solarLampCount={solarLamps.length}
+        famousTempleCount={famousTemples.length}
         festivalCount={festivals.length}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

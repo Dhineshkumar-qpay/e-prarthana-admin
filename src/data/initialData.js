@@ -1136,3 +1136,124 @@ export const INITIAL_ORDERS = [
     remarks: 'Modak Seva completed',
   },
 ];
+
+const SAMPLE_SOLAR_LAMP_SVG =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='14' fill='%23fef9c3'/%3E%3Cpath d='M48 16c6 8 9 14 9 20a9 9 0 0 1-18 0c0-6 3-12 9-20z' fill='%23ffcc00' stroke='%23800020' stroke-width='3'/%3E%3Cpath d='M24 48h48c-2 14-12 22-24 22S26 62 24 48z' fill='%23336699'/%3E%3Crect x='34' y='72' width='28' height='7' rx='3' fill='%23800020'/%3E%3C/svg%3E";
+
+export const INITIAL_SOLAR_LAMPS = [
+  {
+    id: 'sl-1',
+    name: 'Solar Brass Kamakshi Deepam',
+    price: '1499',
+    image: SAMPLE_SOLAR_LAMP_SVG,
+    specifications:
+      '2W Mono Solar Panel, 1200mAh LiFePO4 Battery, Warm White LED, Brass Finish, Dusk-to-Dawn Auto Sensor, 10-Hr Backup',
+  },
+  {
+    id: 'sl-2',
+    name: 'Solar Courtyard Temple Pillar Lamp',
+    price: '2450',
+    image: SAMPLE_SOLAR_LAMP_SVG,
+    specifications:
+      '5W High-Efficiency Panel, IP65 Waterproof Housing, 2600mAh Battery, Remote Dimming, Traditional Gopuram Top',
+  },
+  {
+    id: 'sl-3',
+    name: 'Solar Hanging Sanctuary Diya',
+    price: '1150',
+    image: SAMPLE_SOLAR_LAMP_SVG,
+    specifications:
+      '1.5W Polycrystalline Panel, Flickering Flame Glow Mode, Antique Copper Body, Chain Hook Included',
+  },
+];
+
+export const FAMOUS_TEMPLE_DEITY_CATEGORIES = [
+  'Amman',
+  'Ayyappan',
+  'Balaji',
+  'Ganesh',
+  'Hanuman',
+  'Krishna',
+  'Lakshmi',
+  'Murugan',
+  'Rama',
+  'Shiva',
+  'Others',
+];
+
+const SAMPLE_FAMOUS_TEMPLE_SVG =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='12' fill='%23fdf2f4'/%3E%3Cpath d='M48 14L34 30h28L48 14z' fill='%23ffcc00' stroke='%23800020' stroke-width='2.5'/%3E%3Cpath d='M28 42h40l-4-12H32l-4 12z' fill='%23336699'/%3E%3Crect x='22' y='42' width='52' height='34' fill='%23ffffff' stroke='%23336699' stroke-width='2.5'/%3E%3Cpath d='M40 76V56a8 8 0 0 1 16 0v20' fill='%23800020'/%3E%3C/svg%3E";
+
+const SAMPLE_TEMPLE_TANK_SVG =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='12' fill='%23edf3fa'/%3E%3Cpath d='M22 40h52l-10-16H32L22 40z' fill='%23ffcc00' stroke='%23336699' stroke-width='2.5'/%3E%3Crect x='14' y='52' width='68' height='26' rx='6' fill='%23336699'/%3E%3Cpath d='M20 62c8 4 16 0 24 0s16 4 32 0' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E";
+
+export const INITIAL_FAMOUS_TEMPLES = [
+  {
+    id: 'ft-1',
+    templeName: 'Aadi Kumbeswarar Temple',
+    deityCategory: 'Shiva',
+    mainDeity: 'Adikumbeshwarar',
+    otherDeities: 'Mangalambigai',
+    location: 'Kumbakonam',
+    nearestTown: 'Kumbakonam',
+    district: 'Thanjavur',
+    state: 'Tamil Nadu',
+    poojaCost: '250.00',
+    leadTime: '5 Days',
+    image: SAMPLE_FAMOUS_TEMPLE_SVG,
+    galleryImage: SAMPLE_TEMPLE_TANK_SVG,
+    description:
+      'Adikumbeswarar is another form of Lord Siva and considered very sacred. The temple is situated at an area of 189000 sq feet and main gopuram is 128 feet in height. The temple contains wonderful pieces of sculpture and architecture, including all 27 stars and 12 Rasis carved on a single stone in Navarathri Mandapam.\n\nThe great Mahamaham festival takes place once in 12 years when the moon joins Maha nakshatra and Jupiter crosses Leo. Teppam festival in Panguni, Sapthathanam in Chithirai, and Vaikasi marriage festival are celebrated alongside six daily poojas.',
+  },
+  {
+    id: 'ft-2',
+    templeName: 'Abirami Amman Temple',
+    deityCategory: 'Amman',
+    mainDeity: 'Amritaghateswarar and Abirami',
+    otherDeities: 'Kala Samhara Moorthy',
+    location: 'Thirukkadaiyur',
+    nearestTown: 'Mayiladuthurai',
+    district: 'Mayiladuthurai',
+    state: 'Tamil Nadu',
+    poojaCost: '250.00',
+    leadTime: '4 Days',
+    image: SAMPLE_FAMOUS_TEMPLE_SVG,
+    galleryImage: '',
+    description:
+      'Ancient Thirukkadaiyur Sakthi Peetham and Ashta Veeratta shrine revered for longevity homams, Ayushya Pooja, Shashtiabdapoorthi, and Sadabhishekam blessings of Goddess Abirami.',
+  },
+  {
+    id: 'ft-3',
+    templeName: 'Adikumara Temple',
+    deityCategory: 'Murugan',
+    mainDeity: 'Murugan',
+    otherDeities: 'Valli & Devasena',
+    location: 'Vayalur, Trichy',
+    nearestTown: 'Tiruchirappalli',
+    district: 'Tiruchirappalli',
+    state: 'Tamil Nadu',
+    poojaCost: '275.00',
+    leadTime: '4 Days',
+    image: SAMPLE_FAMOUS_TEMPLE_SVG,
+    galleryImage: '',
+    description:
+      'Sacred Vayalur Subramanya Swamy shrine praised in saint Arunagirinathar Thiruppugazh hymns, known for Skanda Sashti, Krithigai Abhishekam, and Sankalpam Archana.',
+  },
+  {
+    id: 'ft-4',
+    templeName: 'Anjaneya Temple',
+    deityCategory: 'Hanuman',
+    mainDeity: 'Hanuman (Anjaneya)',
+    otherDeities: 'Sri Rama, Sita & Lakshmana',
+    location: 'Nanganallur, Chennai',
+    nearestTown: 'Chennai',
+    district: 'Chennai',
+    state: 'Tamil Nadu',
+    poojaCost: '300.00',
+    leadTime: '3 Days',
+    image: SAMPLE_FAMOUS_TEMPLE_SVG,
+    galleryImage: '',
+    description:
+      'Famous 32-feet monolithic Viswaroopa Adhivyadhihara Bhaktha Anjaneya Swamy shrine at Nanganallur offering Vada Mala, Butter Alankaram, and Tulasi Archana.',
+  },
+];
