@@ -13,6 +13,7 @@ import {
   InvoiceIcon,
   LockIcon,
   LogoutIcon,
+  MessageIcon,
   PaymentIcon,
   PoojaIcon,
   ReportIcon,
@@ -40,6 +41,7 @@ export function Sidebar({
   templeCount,
   eventCount,
   orderCount,
+  contactCount,
   solarLampCount,
   famousTempleCount,
   festivalCount,
@@ -435,6 +437,20 @@ export function Sidebar({
               </span>
               <span>Support Payment Options</span>
             </span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeMenu === 'contact-us' ? 'is-active' : ''}`}
+            onClick={() => handleSelect('contact-us')}
+          >
+            <span className="sidebar-nav-left">
+              <span className="sidebar-icon-box">
+                <MessageIcon className="sidebar-nav-icon" />
+              </span>
+              <span>Contact Us</span>
+            </span>
+            <span className="sidebar-nav-count">{contactCount}</span>
           </button>
 
           <button

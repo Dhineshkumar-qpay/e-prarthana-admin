@@ -34,6 +34,7 @@ import { FreebiesPlaceholderPage } from './pages/FreebiesPlaceholderPage';
 import {
   DEFAULT_SETTINGS,
   INITIAL_APPROVED_ORDERS,
+  INITIAL_CONTACTS,
   INITIAL_DAILY_POOJAS,
   INITIAL_FASTING_DAYS,
   INITIAL_EVENTS,
@@ -56,6 +57,7 @@ import {
 import { AdminMenuPlaceholderPage } from './pages/AdminMenuPlaceholderPage';
 import { ApprovedOrdersReportPage } from './pages/ApprovedOrdersReportPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
+import { ContactUsPage } from './pages/ContactUsPage';
 import { CustomOrderStatusPage } from './pages/CustomOrderStatusPage';
 import { DespatchMailPage } from './pages/DespatchMailPage';
 import { FamousTempleFormPage } from './pages/FamousTempleFormPage';
@@ -119,6 +121,7 @@ const VALID_BASE_MENUS = [
   'shopping-solar-lamps',
   'shopping-famous-temples',
   'festivals',
+  'contact-us',
   'settings',
   'admin-order-report',
   'admin-invoice-document',
@@ -1006,6 +1009,7 @@ export function App() {
     'shopping-solar-lamps': 'Shopping — Solar Lamps',
     'shopping-famous-temples': 'Shopping — Famous Temples',
     festivals: 'Festivals',
+    'contact-us': 'Contact Us',
     settings: 'Settings',
     'admin-order-report': 'Admin Menu — Order Report',
     'admin-invoice-document': 'Admin Menu — Invoice Document',
@@ -1956,6 +1960,45 @@ export function App() {
       );
     }
 
+    if (baseMenu === 'contact-us') {
+      if (subAction === 'view') {
+        const target = INITIAL_CONTACTS.find((item) => item.id === editItemId) || null;
+        return (
+          <DetailViewPage
+            title={target ? target.name : 'Contact Details'}
+            subtitle="Contact Us • Inquiry Details"
+            fields={
+              target
+                ? [
+                    { label: 'Date', value: target.contactDateLabel },
+                    { label: 'Name', value: target.name },
+                    { label: 'Email', value: target.email },
+                    { label: 'Phone', value: target.phone },
+                    { label: 'Category', value: target.category },
+                    { label: 'Status', value: target.status },
+                    { label: 'Subject', value: target.subject, fullWidth: true },
+                    { label: 'Message', value: target.message, fullWidth: true },
+                  ]
+                : []
+            }
+            onBack={() => navigateTo('contact-us')}
+            notFoundMessage={
+              target ? '' : 'The requested contact record could not be found.'
+            }
+          />
+        );
+      }
+      return (
+        <ContactUsPage
+          contacts={INITIAL_CONTACTS}
+          globalSearch={globalSearch}
+          defaultPageSize={defaultPageSize}
+          onViewContact={(contact) => navigateTo(`contact-us/view/${contact.id}`)}
+          onNotify={showToast}
+        />
+      );
+    }
+
     if (baseMenu === 'shopping-solar-lamps') {
       if (subAction === 'add') {
         return (
@@ -2225,6 +2268,7 @@ export function App() {
         templeCount={temples.length}
         eventCount={events.length}
         orderCount={INITIAL_ORDERS.length}
+        contactCount={INITIAL_CONTACTS.length}
         solarLampCount={solarLamps.length}
         famousTempleCount={famousTemples.length}
         festivalCount={festivals.length}
