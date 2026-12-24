@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeftIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
+import { SubCategoryModel } from '../models/CategoryModel';
 
 export function PoojaSubCategoryFormPage({
   categories,
@@ -11,10 +12,17 @@ export function PoojaSubCategoryFormPage({
 }) {
   const isEditing = Boolean(initialSubCategory);
 
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState(() => ({
-    mainCategoryId: initialSubCategory?.mainCategoryId || '',
-    name: initialSubCategory?.name || '',
-    status: initialSubCategory?.status || 'Active',
+    categoryid:
+      initialSubCategory?.categoryid !== undefined &&
+      initialSubCategory?.categoryid !== null
+        ? String(initialSubCategory.categoryid)
+        : initialSubCategory?.mainCategoryId
+          ? String(initialSubCategory.mainCategoryId)
+          : '',
+    subcategoryname:
+      initialSubCategory?.subcategoryname || initialSubCategory?.name || '',
   }));
   const [errors, setErrors] = useState({});
 
@@ -26,23 +34,38 @@ export function PoojaSubCategoryFormPage({
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
     const nextErrors = {};
-    if (!formData.mainCategoryId) nextErrors.mainCategoryId = 'Select a main category.';
-    if (!formData.name.trim()) nextErrors.name = 'Sub category name is required.';
+    if (!formData.categoryid) {
+      nextErrors.categoryid = 'Select a main category.';
+    }
+    if (!formData.subcategoryname.trim()) {
+      nextErrors.subcategoryname = 'Sub category name is required.';
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      if (onNotify) onNotify('Please complete all required sub category fields.', 'error');
+      if (onNotify) {
+        onNotify('Please complete all required sub category fields.', 'error');
+      }
       return;
     }
 
-    onSave({
-      ...formData,
-      id: initialSubCategory?.id || null,
-      name: formData.name.trim(),
+    const subCategoryModel = new SubCategoryModel({
+      id: initialSubCategory?.id ?? null,
+      categoryid: Number(formData.categoryid) || formData.categoryid,
+      subcategoryname: formData.subcategoryname.trim(),
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(subCategoryModel);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -54,7 +77,12 @@ export function PoojaSubCategoryFormPage({
           </h2>
           <p className="form-page-sub">Pooja Categories &bull; Sub Category Entry Form</p>
         </div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
           <ArrowLeftIcon className="icon-circle-svg" />
           <span>Back to List</span>
         </button>
@@ -77,22 +105,25 @@ export function PoojaSubCategoryFormPage({
                 </label>
                 <SearchableSelect
                   id="subcat-main-category"
-                  value={formData.mainCategoryId}
-                  options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+                  value={formData.categoryid}
+                  options={categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.categoryname || cat.name,
+                  }))}
                   onChange={(nextId) => {
-                    setFormData((prev) => ({ ...prev, mainCategoryId: nextId }));
-                    if (errors.mainCategoryId) {
-                      setErrors((prev) => ({ ...prev, mainCategoryId: '' }));
+                    setFormData((prev) => ({ ...prev, categoryid: nextId }));
+                    if (errors.categoryid) {
+                      setErrors((prev) => ({ ...prev, categoryid: '' }));
                     }
                   }}
                   placeholder="Select Main Category"
                   searchPlaceholder="Search main category..."
-                  hasError={Boolean(errors.mainCategoryId)}
+                  hasError={Boolean(errors.categoryid)}
                   allowClear
                   ariaLabel="Select Main Category"
                 />
-                {errors.mainCategoryId && (
-                  <span className="form-error-text">{errors.mainCategoryId}</span>
+                {errors.categoryid && (
+                  <span className="form-error-text">{errors.categoryid}</span>
                 )}
               </div>
 
@@ -102,23 +133,36 @@ export function PoojaSubCategoryFormPage({
                 </label>
                 <input
                   id="subcat-name"
-                  name="name"
+                  name="subcategoryname"
                   type="text"
-                  className={`form-input ${errors.name ? 'has-error' : ''}`}
-                  placeholder="e.g., Sahasranama Archana"
-                  value={formData.name}
+                  className={`form-input ${errors.subcategoryname ? 'has-error' : ''}`}
+                  placeholder="e.g., Famous Temples"
+                  value={formData.subcategoryname}
                   onChange={handleChange}
                 />
-                {errors.name && <span className="form-error-text">{errors.name}</span>}
+                {errors.subcategoryname && (
+                  <span className="form-error-text">{errors.subcategoryname}</span>
+                )}
               </div>
             </div>
 
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Sub Category' : 'Save Sub Category'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? isEditing
+                    ? 'Updating...'
+                    : 'Saving...'
+                  : isEditing
+                    ? 'Update Sub Category'
+                    : 'Save Sub Category'}
               </button>
             </div>
           </form>

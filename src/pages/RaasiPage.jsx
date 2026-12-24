@@ -139,7 +139,9 @@ export function RaasiPage({
                       <td>
                         <div className="table-primary-cell">{raasi.raasiname}</div>
                       </td>
-                      <td>{starNames || '—'}</td>
+                      <td>
+                        <div className="table-cell-clamp">{starNames || '—'}</div>
+                      </td>
                       <td>
                         <span className="event-count-badge">
                           {stars.length} {stars.length === 1 ? 'Star' : 'Stars'}

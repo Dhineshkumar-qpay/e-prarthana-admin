@@ -1,23 +1,45 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftIcon } from '../components/Icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
+import { TempleModel } from '../models/TempleModel';
 
 export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
   const isEditing = Boolean(initialTemple);
 
   const [statesDistricts, setStatesDistricts] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [thumbnailSelection, setThumbnailSelection] = useState(null);
+  const [gallerySelections, setGallerySelections] = useState([]);
+  const createdObjectUrlsRef = useRef([]);
+
   const [formData, setFormData] = useState(() => ({
-    templeName: initialTemple?.templeName || '',
-    city: initialTemple?.city || '',
+    templename: initialTemple?.templename || '',
+    thumbnailimage: initialTemple?.thumbnailimage || '',
+    templeimages:
+      Array.isArray(initialTemple?.templeimages) &&
+      initialTemple.templeimages.length > 0
+        ? initialTemple.templeimages
+        : [],
     price: initialTemple?.price || '',
-    leadTime: initialTemple?.leadTime || '',
+    leadtime: initialTemple?.leadtime || '',
     location: initialTemple?.location || '',
-    mainDeity: initialTemple?.mainDeity || '',
-    nearestTown: initialTemple?.nearestTown || '',
+    maindiety: initialTemple?.maindiety || '',
+    otherdietiesText: Array.isArray(initialTemple?.otherdieties)
+      ? initialTemple.otherdieties.join(', ')
+      : '',
+    nearestdown: initialTemple?.nearestdown || '',
     state: initialTemple?.state || '',
     district: initialTemple?.district || '',
+    description: initialTemple?.description || '',
   }));
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    const createdUrls = createdObjectUrlsRef.current;
+    return () => {
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   useEffect(() => {
     let ignore = false;
@@ -36,7 +58,10 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
     };
   }, []);
 
-  const stateOptions = useMemo(() => Object.keys(statesDistricts).sort(), [statesDistricts]);
+  const stateOptions = useMemo(
+    () => Object.keys(statesDistricts).sort(),
+    [statesDistricts]
+  );
 
   const districtOptions = useMemo(() => {
     if (!formData.state) return [];
@@ -75,24 +100,123 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
     }
   };
 
+  const handleThumbnailFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      if (onNotify) onNotify('Please select a valid thumbnail image file.', 'error');
+      return;
+    }
+
+    if (thumbnailSelection?.previewUrl) {
+      URL.revokeObjectURL(thumbnailSelection.previewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(previewUrl);
+    setThumbnailSelection({ file, previewUrl });
+  };
+
+  const handleClearThumbnail = () => {
+    if (thumbnailSelection?.previewUrl) {
+      URL.revokeObjectURL(thumbnailSelection.previewUrl);
+    }
+    setThumbnailSelection(null);
+    setFormData((prev) => ({ ...prev, thumbnailimage: '' }));
+  };
+
+  const handleGalleryFilesChange = (e) => {
+    const pickedFiles = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (pickedFiles.length === 0) return;
+
+    const validFiles = pickedFiles.filter((file) => file.type.startsWith('image/'));
+    if (validFiles.length !== pickedFiles.length && onNotify) {
+      onNotify('Only image files are allowed for temple gallery.', 'error');
+    }
+    if (validFiles.length === 0) return;
+
+    const nextEntries = validFiles.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      createdObjectUrlsRef.current.push(previewUrl);
+      return {
+        id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl,
+      };
+    });
+
+    setGallerySelections((prev) => [...prev, ...nextEntries]);
+  };
+
+  const handleRemoveGalleryFile = (entryId) => {
+    setGallerySelections((prev) => {
+      const target = prev.find((item) => item.id === entryId);
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== entryId);
+    });
+  };
+
+  const handleExistingUrlChange = (index, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      templeimages: prev.templeimages.map((item, idx) =>
+        idx === index ? value : item
+      ),
+    }));
+  };
+
+  const handleAddExistingUrlRow = () => {
+    setFormData((prev) => ({
+      ...prev,
+      templeimages: [...prev.templeimages, ''],
+    }));
+  };
+
+  const handleRemoveExistingUrlRow = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      templeimages: prev.templeimages.filter((_, idx) => idx !== index),
+    }));
+  };
+
   const validate = () => {
     const nextErrors = {};
-    if (!formData.templeName.trim()) nextErrors.templeName = 'Temple Name is required.';
-    if (!formData.city.trim()) nextErrors.city = 'City is required.';
+    if (!formData.templename.trim()) {
+      nextErrors.templename = 'Temple Name is required.';
+    }
+    if (!formData.maindiety.trim()) {
+      nextErrors.maindiety = 'Main Deity is required.';
+    }
     if (!formData.price.toString().trim() || Number(formData.price) <= 0) {
       nextErrors.price = 'Enter a valid price.';
     }
-    if (!formData.leadTime.trim()) nextErrors.leadTime = 'Lead Time is required.';
-    if (!formData.location.trim()) nextErrors.location = 'Location is required.';
-    if (!formData.mainDeity.trim()) nextErrors.mainDeity = 'Main Deity is required.';
-    if (!formData.nearestTown.trim()) nextErrors.nearestTown = 'Nearest Town is required.';
-    if (!formData.state.trim()) nextErrors.state = 'State is required.';
-    if (!formData.district.trim()) nextErrors.district = 'District is required.';
+    if (!formData.leadtime.trim()) {
+      nextErrors.leadtime = 'Lead Time is required.';
+    }
+    if (!formData.nearestdown.trim()) {
+      nextErrors.nearestdown = 'Nearest Town is required.';
+    }
+    if (!formData.state.trim()) {
+      nextErrors.state = 'State is required.';
+    }
+    if (!formData.district.trim()) {
+      nextErrors.district = 'District is required.';
+    }
+    if (!formData.location.trim()) {
+      nextErrors.location = 'Location is required.';
+    }
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -100,19 +224,42 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
       return;
     }
 
-    onSave({
-      id: initialTemple?.id || null,
-      templeName: formData.templeName.trim(),
-      city: formData.city.trim(),
+    const otherDeitiesList = formData.otherdietiesText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const templeModel = new TempleModel({
+      id: initialTemple?.id ?? null,
+      templename: formData.templename.trim(),
+      thumbnailimage: formData.thumbnailimage.trim(),
+      templeimages: formData.templeimages
+        .map((url) => url.trim())
+        .filter(Boolean),
       price: formData.price.toString().trim(),
-      leadTime: formData.leadTime.trim(),
+      leadtime: formData.leadtime.trim(),
       location: formData.location.trim(),
-      mainDeity: formData.mainDeity.trim(),
-      nearestTown: formData.nearestTown.trim(),
+      maindiety: formData.maindiety.trim(),
+      otherdieties: otherDeitiesList,
+      nearestdown: formData.nearestdown.trim(),
       district: formData.district.trim(),
       state: formData.state.trim(),
+      description: formData.description.trim(),
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(templeModel, {
+        thumbnailFile: thumbnailSelection?.file || null,
+        templeImageFiles: gallerySelections.map((entry) => entry.file),
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const activeThumbnailPreview =
+    thumbnailSelection?.previewUrl || formData.thumbnailimage.trim();
 
   return (
     <div className="page-content">
@@ -146,15 +293,15 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                 </label>
                 <input
                   id="temple-name"
-                  name="templeName"
+                  name="templename"
                   type="text"
-                  className={`form-input ${errors.templeName ? 'has-error' : ''}`}
-                  placeholder="e.g., Sri Meenakshi Temple"
-                  value={formData.templeName}
+                  className={`form-input ${errors.templename ? 'has-error' : ''}`}
+                  placeholder="e.g., Aabathsahayeswarar Temple"
+                  value={formData.templename}
                   onChange={handleChange}
                 />
-                {errors.templeName && (
-                  <span className="form-error-text">{errors.templeName}</span>
+                {errors.templename && (
+                  <span className="form-error-text">{errors.templename}</span>
                 )}
               </div>
 
@@ -164,14 +311,31 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                 </label>
                 <input
                   id="temple-deity"
-                  name="mainDeity"
+                  name="maindiety"
                   type="text"
-                  className={`form-input ${errors.mainDeity ? 'has-error' : ''}`}
-                  placeholder="e.g., Goddess Meenakshi"
-                  value={formData.mainDeity}
+                  className={`form-input ${errors.maindiety ? 'has-error' : ''}`}
+                  placeholder="e.g., Aaduturai Perumal"
+                  value={formData.maindiety}
                   onChange={handleChange}
                 />
-                {errors.mainDeity && <span className="form-error-text">{errors.mainDeity}</span>}
+                {errors.maindiety && (
+                  <span className="form-error-text">{errors.maindiety}</span>
+                )}
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="temple-other-deities">
+                  Other Deities (comma separated)
+                </label>
+                <input
+                  id="temple-other-deities"
+                  name="otherdietiesText"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g., Goddess Parvati, Lord Vinayaka"
+                  value={formData.otherdietiesText}
+                  onChange={handleChange}
+                />
               </div>
 
               <div className="form-field">
@@ -184,11 +348,13 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                   type="number"
                   min="1"
                   className={`form-input ${errors.price ? 'has-error' : ''}`}
-                  placeholder="e.g., 1251"
+                  placeholder="e.g., 250"
                   value={formData.price}
                   onChange={handleChange}
                 />
-                {errors.price && <span className="form-error-text">{errors.price}</span>}
+                {errors.price && (
+                  <span className="form-error-text">{errors.price}</span>
+                )}
               </div>
 
               <div className="form-field">
@@ -197,30 +363,16 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                 </label>
                 <input
                   id="temple-leadtime"
-                  name="leadTime"
+                  name="leadtime"
                   type="text"
-                  className={`form-input ${errors.leadTime ? 'has-error' : ''}`}
-                  placeholder="e.g., 3 Days"
-                  value={formData.leadTime}
+                  className={`form-input ${errors.leadtime ? 'has-error' : ''}`}
+                  placeholder="e.g., 3 days"
+                  value={formData.leadtime}
                   onChange={handleChange}
                 />
-                {errors.leadTime && <span className="form-error-text">{errors.leadTime}</span>}
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="temple-city">
-                  City <span className="form-required">*</span>
-                </label>
-                <input
-                  id="temple-city"
-                  name="city"
-                  type="text"
-                  className={`form-input ${errors.city ? 'has-error' : ''}`}
-                  placeholder="e.g., Madurai"
-                  value={formData.city}
-                  onChange={handleChange}
-                />
-                {errors.city && <span className="form-error-text">{errors.city}</span>}
+                {errors.leadtime && (
+                  <span className="form-error-text">{errors.leadtime}</span>
+                )}
               </div>
 
               <div className="form-field">
@@ -229,15 +381,15 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                 </label>
                 <input
                   id="temple-nearest-town"
-                  name="nearestTown"
+                  name="nearestdown"
                   type="text"
-                  className={`form-input ${errors.nearestTown ? 'has-error' : ''}`}
-                  placeholder="e.g., Madurai"
-                  value={formData.nearestTown}
+                  className={`form-input ${errors.nearestdown ? 'has-error' : ''}`}
+                  placeholder="e.g., Kumbakonam"
+                  value={formData.nearestdown}
                   onChange={handleChange}
                 />
-                {errors.nearestTown && (
-                  <span className="form-error-text">{errors.nearestTown}</span>
+                {errors.nearestdown && (
+                  <span className="form-error-text">{errors.nearestdown}</span>
                 )}
               </div>
 
@@ -256,7 +408,9 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                   allowClear
                   ariaLabel="Select State"
                 />
-                {errors.state && <span className="form-error-text">{errors.state}</span>}
+                {errors.state && (
+                  <span className="form-error-text">{errors.state}</span>
+                )}
               </div>
 
               <div className="form-field">
@@ -276,8 +430,63 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                   emptyMessage="No districts found for selected state"
                   ariaLabel="Select District"
                 />
-                {errors.district && <span className="form-error-text">{errors.district}</span>}
+                {errors.district && (
+                  <span className="form-error-text">{errors.district}</span>
+                )}
               </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="temple-thumbnail-file">
+                  Upload Thumbnail Image (image)
+                </label>
+                <input
+                  id="temple-thumbnail-file"
+                  type="file"
+                  accept="image/*"
+                  className="form-input"
+                  onChange={handleThumbnailFileChange}
+                />
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="temple-thumbnail">
+                  Or Thumbnail Image URL
+                </label>
+                <input
+                  id="temple-thumbnail"
+                  name="thumbnailimage"
+                  type="text"
+                  className="form-input"
+                  placeholder="http://localhost:3000/uploads/temples/..."
+                  value={formData.thumbnailimage}
+                  onChange={handleChange}
+                />
+              </div>
+
+              {activeThumbnailPreview && (
+                <div className="form-field form-field-full">
+                  <div className="support-payment-pending">
+                    <img
+                      src={activeThumbnailPreview}
+                      alt={formData.templename || 'Thumbnail preview'}
+                    />
+                    <div>
+                      <div>
+                        {thumbnailSelection?.file
+                          ? `Selected: ${thumbnailSelection.file.name}`
+                          : 'Saved Thumbnail Preview'}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleClearThumbnail}
+                      >
+                        Remove Thumbnail
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="form-field form-field-full">
                 <label className="form-label" htmlFor="temple-location">
@@ -288,20 +497,130 @@ export function TempleFormPage({ initialTemple, onSave, onCancel, onNotify }) {
                   name="location"
                   type="text"
                   className={`form-input ${errors.location ? 'has-error' : ''}`}
-                  placeholder="e.g., Madurai Main, Near Vaigai River"
+                  placeholder="e.g., Tirukkoodaloor (Tiruvaiyaru) near Kumbakonam."
                   value={formData.location}
                   onChange={handleChange}
                 />
-                {errors.location && <span className="form-error-text">{errors.location}</span>}
+                {errors.location && (
+                  <span className="form-error-text">{errors.location}</span>
+                )}
+              </div>
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="temple-description">
+                  Description
+                </label>
+                <textarea
+                  id="temple-description"
+                  name="description"
+                  rows="3"
+                  className="form-textarea"
+                  placeholder="Enter temple significance and history"
+                  value={formData.description}
+                  onChange={handleChange}
+                />
               </div>
             </div>
 
+            <div className="event-temples-section">
+              <div className="event-temples-header">
+                <span className="event-temples-title">
+                  Temple Gallery Images (images) &bull;{' '}
+                  {gallerySelections.length + formData.templeimages.length} selected
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleAddExistingUrlRow}
+                >
+                  <PlusIcon className="icon-circle-svg" />
+                  <span>Add Image URL</span>
+                </button>
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="temple-images-files">
+                  Upload Temple Images (Multiple)
+                </label>
+                <input
+                  id="temple-images-files"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="form-input"
+                  onChange={handleGalleryFilesChange}
+                />
+              </div>
+
+              {gallerySelections.length > 0 && (
+                <div className="support-payment-grid">
+                  {gallerySelections.map((entry) => (
+                    <div key={entry.id} className="support-payment-card">
+                      <div className="support-payment-preview">
+                        <img src={entry.previewUrl} alt={entry.file.name} />
+                      </div>
+                      <div className="support-payment-card-actions">
+                        <span className="table-sub-text">{entry.file.name}</span>
+                        <button
+                          type="button"
+                          className="icon-circle-btn is-danger"
+                          onClick={() => handleRemoveGalleryFile(entry.id)}
+                          title="Remove selected image"
+                          aria-label={`Remove ${entry.file.name}`}
+                        >
+                          <TrashIcon className="icon-circle-svg" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {formData.templeimages.map((imageUrl, idx) => (
+                <div key={`temple-img-${idx}`} className="raasi-star-row">
+                  <div className="form-field">
+                    <label className="form-label" htmlFor={`temple-image-url-${idx}`}>
+                      Saved Image URL {idx + 1}
+                    </label>
+                    <input
+                      id={`temple-image-url-${idx}`}
+                      type="text"
+                      className="form-input"
+                      placeholder="http://localhost:3000/uploads/temples/..."
+                      value={imageUrl}
+                      onChange={(e) => handleExistingUrlChange(idx, e.target.value)}
+                    />
+                  </div>
+                  <div className="event-temple-remove-wrap">
+                    <button
+                      type="button"
+                      className="icon-circle-btn is-danger"
+                      onClick={() => handleRemoveExistingUrlRow(idx)}
+                      title="Remove image URL"
+                      aria-label={`Remove image URL ${idx + 1}`}
+                    >
+                      <TrashIcon className="icon-circle-svg" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Temple' : 'Save Temple'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? 'Uploading & Saving...'
+                  : isEditing
+                    ? 'Update Temple'
+                    : 'Save Temple'}
               </button>
             </div>
           </form>

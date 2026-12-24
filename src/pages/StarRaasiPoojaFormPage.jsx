@@ -1,33 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
+import { PoojaPackageModel } from '../models/PoojaPackageModel';
 
 export function StarRaasiPoojaFormPage({
   initialPooja,
-  raasiList,
-  temples,
+  categories = [],
+  subCategories = [],
   onSave,
   onCancel,
   onNotify,
 }) {
   const isEditing = Boolean(initialPooja);
 
+  const [isSaving, setIsSaving] = useState(false);
+  const [imageSelection, setImageSelection] = useState(null);
+  const createdObjectUrlsRef = useRef([]);
+
   const [formData, setFormData] = useState(() => ({
-    raasiId: initialPooja?.raasiId || '',
-    raasiname: initialPooja?.raasiname || '',
-    starid: initialPooja?.starid || '',
-    starname: initialPooja?.starname || '',
-    name: initialPooja?.name || '',
-    templename: initialPooja?.templename || '',
-    deity: initialPooja?.deity || '',
-    location: initialPooja?.location || '',
-    padam: initialPooja?.padam || '',
-    price: initialPooja?.price || '',
+    categoryid:
+      initialPooja?.categoryid !== undefined &&
+        initialPooja?.categoryid !== null
+        ? String(initialPooja.categoryid)
+        : '',
+    subcategoryid:
+      initialPooja?.subcategoryid !== undefined &&
+        initialPooja?.subcategoryid !== null
+        ? String(initialPooja.subcategoryid)
+        : '',
+    poojaname: initialPooja?.poojaname || initialPooja?.name || '',
+    image: initialPooja?.image || '',
+    description: initialPooja?.description || '',
+    poojatype: initialPooja?.poojatype || 'star_rasi',
+    status: initialPooja?.status || 'active',
   }));
   const [errors, setErrors] = useState({});
 
-  const selectedRaasi = raasiList.find((r) => r.id === formData.raasiId) || null;
-  const availableStars = selectedRaasi?.stars || [];
+  useEffect(() => {
+    const createdUrls = createdObjectUrlsRef.current;
+    return () => {
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const filteredSubCategories = useMemo(() => {
+    if (!formData.categoryid) return [];
+    return subCategories.filter(
+      (sub) =>
+        String(sub.categoryid ?? sub.mainCategoryId) ===
+        String(formData.categoryid)
+    );
+  }, [subCategories, formData.categoryid]);
 
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
@@ -37,97 +60,107 @@ export function StarRaasiPoojaFormPage({
     }
   };
 
-  const handleRaasiChange = (nextRaasiId) => {
-    const matchedRaasi = raasiList.find((r) => r.id === nextRaasiId) || null;
-    setFormData((prev) => ({
-      ...prev,
-      raasiId: nextRaasiId,
-      raasiname: matchedRaasi?.raasiname || '',
-      starid: '',
-      starname: '',
-    }));
-    setErrors((prev) => ({ ...prev, raasiId: '', starid: '' }));
-  };
-
-  const handleStarChange = (nextStarId) => {
-    const matchedStar = availableStars.find((s) => s.starid === nextStarId) || null;
-    setFormData((prev) => ({
-      ...prev,
-      starid: nextStarId,
-      starname: matchedStar?.starname || '',
-    }));
-    if (errors.starid) {
-      setErrors((prev) => ({ ...prev, starid: '' }));
-    }
-  };
-
-  const handleTempleChange = (nextTemple) => {
+  const handleCategoryChange = (nextCategoryId) => {
     setFormData((prev) => {
-      const next = { ...prev, templename: nextTemple };
-      if (nextTemple) {
-        const matched = temples.find(
-          (t) => t.templeName.toLowerCase() === nextTemple.toLowerCase()
-        );
-        if (matched) {
-          if (!prev.deity.trim() && matched.mainDeity) {
-            next.deity = matched.mainDeity;
-          }
-          if (!prev.location.trim()) {
-            next.location = [matched.location, matched.city, matched.state]
-              .filter(Boolean)
-              .join(', ');
-          }
-        }
-      }
-      return next;
+      const stillValidSub = subCategories.some(
+        (sub) =>
+          String(sub.id) === String(prev.subcategoryid) &&
+          String(sub.categoryid ?? sub.mainCategoryId) === String(nextCategoryId)
+      );
+      return {
+        ...prev,
+        categoryid: nextCategoryId,
+        subcategoryid: stillValidSub ? prev.subcategoryid : '',
+      };
     });
-
     setErrors((prev) => ({
       ...prev,
-      templename: '',
-      deity: '',
-      location: '',
+      categoryid: '',
+      subcategoryid: '',
     }));
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      if (onNotify) onNotify('Please select a valid pooja image file.', 'error');
+      return;
+    }
+
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(previewUrl);
+    setImageSelection({ file, previewUrl });
+  };
+
+  const handleClearImage = () => {
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+    setImageSelection(null);
+    setFormData((prev) => ({ ...prev, image: '' }));
   };
 
   const validate = () => {
     const nextErrors = {};
-    if (!formData.raasiId) nextErrors.raasiId = 'Select a Raasi.';
-    if (!formData.starid) nextErrors.starid = 'Select a Raasi Star.';
-    if (!formData.name.trim()) nextErrors.name = 'Pooja Name is required.';
-    if (!formData.templename.trim()) nextErrors.templename = 'Temple Name is required.';
-    if (!formData.deity.trim()) nextErrors.deity = 'Deity is required.';
-    if (!formData.location.trim()) nextErrors.location = 'Location is required.';
-    if (!formData.padam.trim()) nextErrors.padam = 'Padam is required.';
-    if (!formData.price.toString().trim() || Number(formData.price) <= 0) {
-      nextErrors.price = 'Enter a valid Price.';
+    if (!formData.categoryid) {
+      nextErrors.categoryid = 'Select a main category.';
+    }
+    if (!formData.subcategoryid) {
+      nextErrors.subcategoryid = 'Select a sub category.';
+    }
+    if (!formData.poojaname.trim()) {
+      nextErrors.poojaname = 'Pooja Name / Raasi is required.';
+    }
+    if (!formData.description.trim()) {
+      nextErrors.description = 'Description / Stars is required.';
     }
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      if (onNotify) onNotify('Please complete all required star/raasi pooja fields.', 'error');
+      if (onNotify) {
+        onNotify('Please complete all required star/raasi pooja fields.', 'error');
+      }
       return;
     }
 
-    onSave({
-      id: initialPooja?.id || null,
-      raasiId: formData.raasiId,
-      raasiname: formData.raasiname,
-      starid: formData.starid,
-      starname: formData.starname,
-      name: formData.name.trim(),
-      templename: formData.templename.trim(),
-      deity: formData.deity.trim(),
-      location: formData.location.trim(),
-      padam: formData.padam.trim(),
-      price: formData.price.toString().trim(),
+    const starRasiModel = new PoojaPackageModel({
+      id: initialPooja?.id ?? null,
+      categoryid: Number(formData.categoryid) || formData.categoryid,
+      subcategoryid: Number(formData.subcategoryid) || formData.subcategoryid,
+      poojaname: formData.poojaname.trim(),
+      image: formData.image.trim() || null,
+      description: formData.description.trim(),
+      specifications: null,
+      packageprice: null,
+      poojatype: formData.poojatype || 'star_rasi',
+      status: formData.status || 'active',
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(starRasiModel, {
+        imageFile: imageSelection?.file || null,
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const activeImagePreview = imageSelection?.previewUrl || formData.image.trim();
 
   return (
     <div className="page-content">
@@ -138,7 +171,12 @@ export function StarRaasiPoojaFormPage({
           </h2>
           <p className="form-page-sub">Poojas &bull; Star/Raasi Pooja Entry Form</p>
         </div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
           <ArrowLeftIcon className="icon-circle-svg" />
           <span>Back to List</span>
         </button>
@@ -148,9 +186,13 @@ export function StarRaasiPoojaFormPage({
         <div className="panel-card-header">
           <h3 className="panel-card-title">
             <span>
-              {isEditing ? 'Edit Star/Raasi Pooja Details' : 'New Star/Raasi Pooja Registration'}
+              {isEditing
+                ? 'Edit Star/Raasi Pooja Details'
+                : 'New Star/Raasi Pooja Registration'}
             </span>
-            <span className="panel-accent-tag">{isEditing ? 'Edit Mode' : 'New Entry'}</span>
+            <span className="panel-accent-tag">
+              {isEditing ? 'Edit Mode' : 'New Entry'}
+            </span>
           </h3>
         </div>
 
@@ -158,160 +200,209 @@ export function StarRaasiPoojaFormPage({
           <form className="admin-form" onSubmit={handleSubmit} noValidate>
             <div className="form-grid-two">
               <div className="form-field">
-                <label className="form-label" htmlFor="srp-raasi">
-                  Select Raasi <span className="form-required">*</span>
+                <label className="form-label" htmlFor="srp-category">
+                  Main Category <span className="form-required">*</span>
                 </label>
                 <SearchableSelect
-                  id="srp-raasi"
-                  value={formData.raasiId}
-                  options={raasiList.map((r) => ({ value: r.id, label: r.raasiname }))}
-                  onChange={handleRaasiChange}
-                  placeholder="Select Raasi"
-                  searchPlaceholder="Search raasi..."
-                  hasError={Boolean(errors.raasiId)}
+                  id="srp-category"
+                  value={formData.categoryid}
+                  options={categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.categoryname || cat.name,
+                  }))}
+                  onChange={handleCategoryChange}
+                  placeholder="Select Main Category"
+                  searchPlaceholder="Search main category..."
+                  hasError={Boolean(errors.categoryid)}
                   allowClear
-                  ariaLabel="Select Raasi"
+                  ariaLabel="Select Main Category"
                 />
-                {errors.raasiId && (
-                  <span className="form-error-text">{errors.raasiId}</span>
+                {errors.categoryid && (
+                  <span className="form-error-text">{errors.categoryid}</span>
                 )}
               </div>
 
               <div className="form-field">
-                <label className="form-label" htmlFor="srp-star">
-                  Select Raasi Star <span className="form-required">*</span>
+                <label className="form-label" htmlFor="srp-subcategory">
+                  Sub Category <span className="form-required">*</span>
                 </label>
                 <SearchableSelect
-                  id="srp-star"
-                  value={formData.starid}
-                  options={availableStars.map((s) => ({
-                    value: s.starid,
-                    label: s.starname,
+                  id="srp-subcategory"
+                  value={formData.subcategoryid}
+                  options={filteredSubCategories.map((sub) => ({
+                    value: String(sub.id),
+                    label: sub.subcategoryname || sub.name,
                   }))}
-                  onChange={handleStarChange}
-                  placeholder={formData.raasiId ? 'Select Raasi Star' : 'Select Raasi first'}
-                  searchPlaceholder="Search star..."
-                  disabled={!formData.raasiId}
-                  hasError={Boolean(errors.starid)}
+                  onChange={(nextSubId) => {
+                    setFormData((prev) => ({ ...prev, subcategoryid: nextSubId }));
+                    if (errors.subcategoryid) {
+                      setErrors((prev) => ({ ...prev, subcategoryid: '' }));
+                    }
+                  }}
+                  placeholder={
+                    formData.categoryid
+                      ? 'Select Sub Category'
+                      : 'Select Main Category first'
+                  }
+                  searchPlaceholder="Search sub category..."
+                  disabled={!formData.categoryid}
+                  hasError={Boolean(errors.subcategoryid)}
                   allowClear
-                  ariaLabel="Select Raasi Star"
+                  ariaLabel="Select Sub Category"
                 />
-                {errors.starid && (
-                  <span className="form-error-text">{errors.starid}</span>
+                {errors.subcategoryid && (
+                  <span className="form-error-text">{errors.subcategoryid}</span>
                 )}
               </div>
 
               <div className="form-field">
                 <label className="form-label" htmlFor="srp-name">
-                  Name <span className="form-required">*</span>
+                  Raasi Name<span className="form-required">*</span>
                 </label>
                 <input
                   id="srp-name"
-                  name="name"
+                  name="poojaname"
                   type="text"
-                  className={`form-input ${errors.name ? 'has-error' : ''}`}
-                  placeholder="e.g., Ashwini Nakshatra Parihara Pooja"
-                  value={formData.name}
+                  className={`form-input ${errors.poojaname ? 'has-error' : ''}`}
+                  placeholder="e.g., Mesham"
+                  value={formData.poojaname}
                   onChange={handleFieldChange}
                 />
-                {errors.name && <span className="form-error-text">{errors.name}</span>}
+                {errors.poojaname && (
+                  <span className="form-error-text">{errors.poojaname}</span>
+                )}
               </div>
 
               <div className="form-field">
-                <label className="form-label" htmlFor="srp-temple">
-                  Temple Name <span className="form-required">*</span>
+                <label className="form-label" htmlFor="srp-type">
+                  Pooja Type
                 </label>
                 <SearchableSelect
-                  id="srp-temple"
-                  value={formData.templename}
-                  options={temples.map((t) => t.templeName)}
-                  onChange={handleTempleChange}
-                  placeholder="Select or search temple"
-                  searchPlaceholder="Search or type temple name..."
-                  hasError={Boolean(errors.templename)}
-                  allowClear
-                  allowCustom
-                  ariaLabel="Temple Name"
+                  id="srp-type"
+                  value={formData.poojatype}
+                  options={[{ value: 'star_rasi', label: 'star_rasi' }]}
+                  onChange={(nextType) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      poojatype: nextType || 'star_rasi',
+                    }))
+                  }
+                  placeholder="star_rasi"
+                  searchPlaceholder="Search pooja type..."
+                  ariaLabel="Pooja Type"
                 />
-                {errors.templename && (
-                  <span className="form-error-text">{errors.templename}</span>
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="srp-status">
+                  Status <span className="form-required">*</span>
+                </label>
+                <SearchableSelect
+                  id="srp-status"
+                  value={formData.status}
+                  options={[
+                    { value: 'active', label: 'active' },
+                    { value: 'inactive', label: 'inactive' },
+                  ]}
+                  onChange={(nextStatus) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: nextStatus || 'active',
+                    }))
+                  }
+                  placeholder="Select Status"
+                  searchPlaceholder="Search status..."
+                  ariaLabel="Status"
+                />
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="srp-image-file">
+                  Upload Pooja Image (Optional)
+                </label>
+                <input
+                  id="srp-image-file"
+                  type="file"
+                  accept="image/*"
+                  className="form-input"
+                  onChange={handleImageFileChange}
+                />
+              </div>
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="srp-image-url">
+                  Or Image URL (Optional)
+                </label>
+                <input
+                  id="srp-image-url"
+                  name="image"
+                  type="text"
+                  className="form-input"
+                  placeholder="Leave blank if not needed"
+                  value={formData.image}
+                  onChange={handleFieldChange}
+                />
+              </div>
+
+              {activeImagePreview && (
+                <div className="form-field form-field-full">
+                  <div className="support-payment-pending">
+                    <img
+                      src={activeImagePreview}
+                      alt={formData.poojaname || 'Star/Raasi pooja image preview'}
+                    />
+                    <div>
+                      <div>
+                        {imageSelection?.file
+                          ? `Selected: ${imageSelection.file.name}`
+                          : 'Saved Pooja Image Preview'}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleClearImage}
+                      >
+                        Remove Image
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="srp-description">
+                  Stars <span className="form-required">*</span>
+                </label>
+                <textarea
+                  id="srp-description"
+                  name="description"
+                  rows="3"
+                  className={`form-textarea ${errors.description ? 'has-error' : ''}`}
+                  placeholder="e.g., Aswini, Bharani, Krithigai"
+                  value={formData.description}
+                  onChange={handleFieldChange}
+                />
+                {errors.description && (
+                  <span className="form-error-text">{errors.description}</span>
                 )}
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="srp-deity">
-                  Deity <span className="form-required">*</span>
-                </label>
-                <input
-                  id="srp-deity"
-                  name="deity"
-                  type="text"
-                  className={`form-input ${errors.deity ? 'has-error' : ''}`}
-                  placeholder="e.g., Lord Shiva (Vishwanath)"
-                  value={formData.deity}
-                  onChange={handleFieldChange}
-                />
-                {errors.deity && <span className="form-error-text">{errors.deity}</span>}
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="srp-location">
-                  Location <span className="form-required">*</span>
-                </label>
-                <input
-                  id="srp-location"
-                  name="location"
-                  type="text"
-                  className={`form-input ${errors.location ? 'has-error' : ''}`}
-                  placeholder="e.g., Lahori Tola, Varanasi, Uttar Pradesh"
-                  value={formData.location}
-                  onChange={handleFieldChange}
-                />
-                {errors.location && (
-                  <span className="form-error-text">{errors.location}</span>
-                )}
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="srp-padam">
-                  Padam <span className="form-required">*</span>
-                </label>
-                <input
-                  id="srp-padam"
-                  name="padam"
-                  type="text"
-                  className={`form-input ${errors.padam ? 'has-error' : ''}`}
-                  placeholder="e.g., 1st Padam"
-                  value={formData.padam}
-                  onChange={handleFieldChange}
-                />
-                {errors.padam && <span className="form-error-text">{errors.padam}</span>}
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="srp-price">
-                  Price (&#8377;) <span className="form-required">*</span>
-                </label>
-                <input
-                  id="srp-price"
-                  name="price"
-                  type="number"
-                  min="1"
-                  className={`form-input ${errors.price ? 'has-error' : ''}`}
-                  placeholder="e.g., 1500"
-                  value={formData.price}
-                  onChange={handleFieldChange}
-                />
-                {errors.price && <span className="form-error-text">{errors.price}</span>}
               </div>
             </div>
 
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Star/Raasi Pooja' : 'Save Star/Raasi Pooja'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? 'Saving...'
+                  : isEditing
+                    ? 'Update Star/Raasi Pooja'
+                    : 'Save Star/Raasi Pooja'}
               </button>
             </div>
           </form>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../components/Icons';
-import { SearchableSelect } from '../components/SearchableSelect';
+import { TempleSearchSelect } from '../components/TempleSearchSelect';
 
 const createEmptyTempleEntry = () => ({
   templename: '',
@@ -49,16 +49,20 @@ export function EventFormPage({ initialEvent, temples, onSave, onCancel, onNotif
     }
   };
 
-  const handleTempleRowChange = (index, field, value) => {
+  const handleTempleRowChange = (index, field, value, matchedFromSearch = null) => {
     setFormData((prev) => ({
       ...prev,
       eventtemple: prev.eventtemple.map((entry, idx) => {
         if (idx !== index) return entry;
         const updated = { ...entry, [field]: value };
         if (field === 'templename' && value && !entry.price.toString().trim()) {
-          const matched = temples.find(
-            (temple) => temple.templeName.toLowerCase() === value.toLowerCase()
-          );
+          const matched =
+            matchedFromSearch ||
+            temples.find(
+              (temple) =>
+                (temple.templeName || temple.templename || '').toLowerCase() ===
+                value.toLowerCase()
+            );
           if (matched?.price) updated.price = matched.price;
         }
         return updated;
@@ -283,15 +287,16 @@ export function EventFormPage({ initialEvent, temples, onSave, onCancel, onNotif
                     <label className="form-label" htmlFor={`event-templename-${idx}`}>
                       Temple Name <span className="form-required">*</span>
                     </label>
-                    <SearchableSelect
+                    <TempleSearchSelect
                       id={`event-templename-${idx}`}
                       value={entry.templename}
-                      options={temples.map((t) => t.templeName)}
-                      onChange={(nextVal) =>
-                        handleTempleRowChange(idx, 'templename', nextVal)
+                      valueMode="name"
+                      temples={temples}
+                      onChange={(nextVal, matchedTemple) =>
+                        handleTempleRowChange(idx, 'templename', nextVal, matchedTemple)
                       }
                       placeholder="Select or search temple"
-                      searchPlaceholder="Search or type temple name..."
+                      searchPlaceholder="Type 3+ letters to search temple..."
                       hasError={Boolean(errors[`temple_${idx}_templename`])}
                       allowClear
                       allowCustom

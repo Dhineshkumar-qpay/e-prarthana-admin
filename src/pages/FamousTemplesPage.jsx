@@ -13,6 +13,7 @@ export function FamousTemplesPage({
   onEditFamousTemple,
   onDeleteFamousTemple,
 }) {
+  const [draftDeityFilter, setDraftDeityFilter] = useState('');
   const [deityFilter, setDeityFilter] = useState('');
   const [tableSearch, setTableSearch] = useState('');
   const [pageSize, setPageSize] = useState(defaultPageSize);
@@ -64,17 +65,27 @@ export function FamousTemplesPage({
         <div className="filter-bar-right">
           <SearchableSelect
             variant="toolbar"
-            value={deityFilter}
+            value={draftDeityFilter}
             options={FAMOUS_TEMPLE_DEITY_CATEGORIES}
             onChange={(nextDeity) => {
-              setDeityFilter(nextDeity);
-              setCurrentPage(1);
+              setDraftDeityFilter(nextDeity);
             }}
             placeholder="By Deity: All"
             searchPlaceholder="Search deity category..."
             allowClear
             ariaLabel="Filter by Deity"
           />
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setDeityFilter(draftDeityFilter);
+              setCurrentPage(1);
+            }}
+          >
+            Fetch
+          </button>
 
           <button
             type="button"

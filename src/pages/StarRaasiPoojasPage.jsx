@@ -1,32 +1,69 @@
 import { useState } from 'react';
-import { EditIcon, EyeIcon, PlusIcon, TrashIcon } from '../components/Icons';
+import {
+  EditIcon,
+  EyeIcon,
+  PlusIcon,
+  TempleIcon,
+  TrashIcon,
+} from '../components/Icons';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { TableToolbar } from '../components/TableToolbar';
 
 export function StarRaasiPoojasPage({
   starRaasiPoojas,
+  categories = [],
+  subCategories = [],
+  filters = { categoryid: '', subcategoryid: '', status: 'active' },
+  pagination,
+  isLoading = false,
   globalSearch,
   defaultPageSize = 10,
+  onFilterChange,
+  onPageChange,
   onAddStarRaasiPooja,
   onViewStarRaasiPooja,
   onEditStarRaasiPooja,
+  onAssignTemple,
   onDeleteStarRaasiPooja,
 }) {
+  const [draftFilters, setDraftFilters] = useState(() => ({
+    categoryid: String(filters?.categoryid || ''),
+    subcategoryid: String(filters?.subcategoryid || ''),
+    status: filters?.status ?? 'active',
+  }));
   const [tableSearch, setTableSearch] = useState('');
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const categoryNameMap = new Map(
+    categories.map((cat) => [String(cat.id), cat.categoryname || cat.name])
+  );
+  const subCategoryNameMap = new Map(
+    subCategories.map((sub) => [
+      String(sub.id),
+      sub.subcategoryname || sub.name,
+    ])
+  );
+
+  const visibleSubCategories = draftFilters.categoryid
+    ? subCategories.filter(
+      (sub) =>
+        String(sub.categoryid ?? sub.mainCategoryId) ===
+        String(draftFilters.categoryid)
+    )
+    : subCategories;
+
   const matchesQuery = (item, query) => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
+    const catName = (categoryNameMap.get(String(item.categoryid)) || '').toLowerCase();
+    const subName = (subCategoryNameMap.get(String(item.subcategoryid)) || '').toLowerCase();
     return (
-      (item.name || '').toLowerCase().includes(q) ||
-      (item.raasiname || '').toLowerCase().includes(q) ||
-      (item.starname || '').toLowerCase().includes(q) ||
-      (item.templename || '').toLowerCase().includes(q) ||
-      (item.deity || '').toLowerCase().includes(q) ||
-      (item.location || '').toLowerCase().includes(q) ||
-      (item.padam || '').toLowerCase().includes(q) ||
-      (item.price || '').toString().toLowerCase().includes(q)
+      (item.poojaname || item.name || '').toLowerCase().includes(q) ||
+      (item.description || '').toLowerCase().includes(q) ||
+      (item.status || '').toLowerCase().includes(q) ||
+      catName.includes(q) ||
+      subName.includes(q)
     );
   };
 
@@ -36,10 +73,35 @@ export function StarRaasiPoojasPage({
       matchesQuery(item, tableSearch)
   );
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * pageSize;
-  const pagedItems = filteredItems.slice(startIndex, startIndex + pageSize);
+  const hasLocalSearch = Boolean(tableSearch.trim() || (globalSearch || '').trim());
+  const useServerPaging =
+    Boolean(onPageChange) &&
+    !hasLocalSearch &&
+    (pagination?.totalPages || 1) > 1;
+
+  const totalPages = useServerPaging
+    ? Math.max(1, pagination.totalPages)
+    : Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = useServerPaging
+    ? Math.min(pagination.currentPage || 1, totalPages)
+    : Math.min(currentPage, totalPages);
+  const startIndex = useServerPaging
+    ? (safePage - 1) * (pagination.perPage || starRaasiPoojas.length || pageSize)
+    : (safePage - 1) * pageSize;
+  const pagedItems = useServerPaging
+    ? filteredItems
+    : filteredItems.slice(startIndex, startIndex + pageSize);
+  const totalSummaryCount = useServerPaging
+    ? pagination.totalItems
+    : filteredItems.length;
+
+  const handleSelectPage = (nextPage) => {
+    if (useServerPaging) {
+      onPageChange(nextPage);
+    } else {
+      setCurrentPage(nextPage);
+    }
+  };
 
   return (
     <div className="page-content">
@@ -47,15 +109,90 @@ export function StarRaasiPoojasPage({
         <div className="filter-bar-left">
           <div>
             <div className="filter-summary-title">
-              Showing {filteredItems.length} Star / Raasi Poojas
+              Showing {totalSummaryCount} Star / Raasi Poojas
             </div>
             <div className="filter-summary-sub">
-              Poojas &bull; Nakshatra &amp; Raasi Parihara Poojas
+              Poojas &bull; Nakshatra &amp; Raasi Poojas Catalog
             </div>
           </div>
         </div>
 
         <div className="filter-bar-right">
+          <SearchableSelect
+            variant="toolbar"
+            value={String(draftFilters.categoryid || '')}
+            options={[
+              { value: '', label: 'All Categories' },
+              ...categories.map((cat) => ({
+                value: String(cat.id),
+                label: cat.categoryname || cat.name,
+              })),
+            ]}
+            onChange={(nextCatId) => {
+              setDraftFilters((prev) => ({
+                ...prev,
+                categoryid: nextCatId,
+                subcategoryid: '',
+              }));
+            }}
+            placeholder="All Categories"
+            searchPlaceholder="Search category..."
+            ariaLabel="Filter by category"
+          />
+
+          <SearchableSelect
+            variant="toolbar"
+            value={String(draftFilters.subcategoryid || '')}
+            options={[
+              { value: '', label: 'All Sub Categories' },
+              ...visibleSubCategories.map((sub) => ({
+                value: String(sub.id),
+                label: sub.subcategoryname || sub.name,
+              })),
+            ]}
+            onChange={(nextSubId) => {
+              setDraftFilters((prev) => ({
+                ...prev,
+                subcategoryid: nextSubId,
+              }));
+            }}
+            placeholder="All Sub Categories"
+            searchPlaceholder="Search sub category..."
+            ariaLabel="Filter by sub category"
+          />
+
+          <SearchableSelect
+            variant="toolbar"
+            value={String(draftFilters.status ?? '')}
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+              { value: '', label: 'All Status' },
+            ]}
+            onChange={(nextStatus) => {
+              setDraftFilters((prev) => ({
+                ...prev,
+                status: nextStatus,
+              }));
+            }}
+            placeholder="Status"
+            searchPlaceholder="Search status..."
+            ariaLabel="Filter by status"
+          />
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setCurrentPage(1);
+              if (onFilterChange) {
+                onFilterChange(draftFilters);
+              }
+            }}
+          >
+            Fetch
+          </button>
+
           <button
             type="button"
             className="btn btn-primary"
@@ -74,7 +211,7 @@ export function StarRaasiPoojasPage({
             setTableSearch(val);
             setCurrentPage(1);
           }}
-          searchPlaceholder="Search pooja, raasi, star, temple, padam..."
+          searchPlaceholder="Search raasi, stars, category, description..."
           pageSize={pageSize}
           onPageSizeChange={(nextSize) => {
             setPageSize(nextSize);
@@ -82,10 +219,15 @@ export function StarRaasiPoojasPage({
           }}
         />
         <div className="table-scroll">
-          {pagedItems.length === 0 ? (
+          {isLoading ? (
+            <div className="empty-state">
+              <p className="empty-state-title">Loading Star / Raasi Poojas...</p>
+              <p>Fetching star/raasi pooja records from the server.</p>
+            </div>
+          ) : pagedItems.length === 0 ? (
             <div className="empty-state">
               <p className="empty-state-title">No Star / Raasi Poojas Found</p>
-              <p>Try clearing your search or click Add Star/Raasi Pooja.</p>
+              <p>Try adjusting filters or click Add Star/Raasi Pooja.</p>
             </div>
           ) : (
             <table className="data-table">
@@ -93,75 +235,109 @@ export function StarRaasiPoojasPage({
                 <tr>
                   <th className="table-sno-col">S.No</th>
                   <th>Actions</th>
-                  <th>Pooja Name</th>
-                  <th>Raasi / Star</th>
-                  <th>Padam</th>
-                  <th>Temple &amp; Deity</th>
-                  <th>Location</th>
-                  <th>Price</th>
+                  <th>Image</th>
+                  <th>Raasi Name</th>
+                  <th>Category &amp; Sub Category</th>
+                  <th>Stars</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {pagedItems.map((item, idx) => (
-                  <tr key={item.id}>
-                    <td className="table-sno-col">{startIndex + idx + 1}</td>
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-view"
-                          onClick={() => onViewStarRaasiPooja(item)}
-                          title="View star/raasi pooja details"
-                          aria-label={`View ${item.name}`}
+                {pagedItems.map((item, idx) => {
+                  const title = item.poojaname || item.name;
+                  const catName =
+                    categoryNameMap.get(String(item.categoryid)) ||
+                    `Category #${item.categoryid || '—'}`;
+                  const subName =
+                    subCategoryNameMap.get(String(item.subcategoryid)) ||
+                    `Sub Category #${item.subcategoryid || '—'}`;
+                  const isActive = (item.status || '').toLowerCase() === 'active';
+
+                  return (
+                    <tr key={item.id}>
+                      <td className="table-sno-col">{startIndex + idx + 1}</td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-view"
+                            onClick={() => onViewStarRaasiPooja(item)}
+                            title="View star/raasi pooja details"
+                            aria-label={`View ${title}`}
+                          >
+                            <EyeIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn"
+                            onClick={() => onEditStarRaasiPooja(item)}
+                            title="Edit star/raasi pooja"
+                            aria-label={`Edit ${title}`}
+                          >
+                            <EditIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-assign"
+                            onClick={() => onAssignTemple && onAssignTemple(item)}
+                            title="Assign temples"
+                            aria-label={`Assign temples for ${title}`}
+                          >
+                            <TempleIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-danger"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Are you sure you want to delete star/raasi pooja "${title}"?`
+                                )
+                              ) {
+                                onDeleteStarRaasiPooja(item.id, title);
+                              }
+                            }}
+                            title="Delete star/raasi pooja"
+                            aria-label={`Delete ${title}`}
+                          >
+                            <TrashIcon className="icon-circle-svg" />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={title}
+                            className="gvt-temple-thumb"
+                          />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        <div className="table-primary-cell">{title}</div>
+                      </td>
+                      <td>
+                        <div>{catName}</div>
+                        <div className="table-sub-text">{subName}</div>
+                      </td>
+                      <td>
+                        <div className="table-cell-clamp">
+                          {item.description || '—'}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`status-pill-outline ${isActive ? 'is-active' : 'is-secondary'
+                            }`}
                         >
-                          <EyeIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn"
-                          onClick={() => onEditStarRaasiPooja(item)}
-                          title="Edit star/raasi pooja"
-                          aria-label={`Edit ${item.name}`}
-                        >
-                          <EditIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-danger"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Are you sure you want to delete star/raasi pooja "${item.name}"?`
-                              )
-                            ) {
-                              onDeleteStarRaasiPooja(item.id, item.name);
-                            }
-                          }}
-                          title="Delete star/raasi pooja"
-                          aria-label={`Delete ${item.name}`}
-                        >
-                          <TrashIcon className="icon-circle-svg" />
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="table-primary-cell">{item.name}</div>
-                    </td>
-                    <td>
-                      <div>{item.raasiname}</div>
-                      <div className="table-sub-text">Star: {item.starname}</div>
-                    </td>
-                    <td>
-                      <span className="status-pill-outline is-amber">{item.padam}</span>
-                    </td>
-                    <td>
-                      <div>{item.templename}</div>
-                      <div className="table-sub-text">{item.deity}</div>
-                    </td>
-                    <td>{item.location}</td>
-                    <td className="price-tag">&#8377;{item.price}</td>
-                  </tr>
-                ))}
+                          {item.status || 'active'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -170,7 +346,7 @@ export function StarRaasiPoojasPage({
 
       <div className="table-pagination-bar">
         <span className="pagination-summary">
-          Showing {pagedItems.length} from {filteredItems.length} data
+          Showing {pagedItems.length} from {totalSummaryCount} data
         </span>
 
         <div className="pagination-controls">
@@ -178,7 +354,7 @@ export function StarRaasiPoojasPage({
             type="button"
             className="pagination-nav-btn"
             disabled={safePage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            onClick={() => handleSelectPage(Math.max(1, safePage - 1))}
           >
             &laquo; Previous
           </button>
@@ -191,7 +367,7 @@ export function StarRaasiPoojasPage({
                   key={pageNum}
                   type="button"
                   className={`pagination-page-num ${pageNum === safePage ? 'is-current' : ''}`}
-                  onClick={() => setCurrentPage(pageNum)}
+                  onClick={() => handleSelectPage(pageNum)}
                 >
                   {pageNum}
                 </button>
@@ -203,7 +379,7 @@ export function StarRaasiPoojasPage({
             type="button"
             className="pagination-nav-btn"
             disabled={safePage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => handleSelectPage(Math.min(totalPages, safePage + 1))}
           >
             Next &raquo;
           </button>

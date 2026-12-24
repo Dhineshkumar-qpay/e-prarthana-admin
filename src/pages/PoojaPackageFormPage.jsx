@@ -1,39 +1,63 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
-
-const createEmptyPackageTemple = () => ({
-  templename: '',
-  swamypower: '',
-  diet: '',
-  location: '',
-});
+import { PoojaPackageModel } from '../models/PoojaPackageModel';
 
 export function PoojaPackageFormPage({
   initialPackage,
-  temples,
+  categories = [],
+  subCategories = [],
   onSave,
   onCancel,
   onNotify,
 }) {
   const isEditing = Boolean(initialPackage);
 
+  const [isSaving, setIsSaving] = useState(false);
+  const [imageSelection, setImageSelection] = useState(null);
+  const createdObjectUrlsRef = useRef([]);
+
   const [formData, setFormData] = useState(() => ({
-    packagename: initialPackage?.packagename || '',
+    categoryid:
+      initialPackage?.categoryid !== undefined &&
+      initialPackage?.categoryid !== null
+        ? String(initialPackage.categoryid)
+        : '',
+    subcategoryid:
+      initialPackage?.subcategoryid !== undefined &&
+      initialPackage?.subcategoryid !== null
+        ? String(initialPackage.subcategoryid)
+        : '',
+    poojaname: initialPackage?.poojaname || initialPackage?.packagename || '',
+    image: initialPackage?.image || '',
     description: initialPackage?.description || '',
-    packagecost: initialPackage?.packagecost || '',
-    specifications: initialPackage?.specifications || '',
-    temples:
-      Array.isArray(initialPackage?.temples) && initialPackage.temples.length > 0
-        ? initialPackage.temples.map((entry) => ({
-            templename: entry.templename || '',
-            swamypower: entry.swamypower || '',
-            diet: entry.diet || '',
-            location: entry.location || '',
-          }))
-        : [createEmptyPackageTemple()],
+    packageprice:
+      initialPackage?.packageprice || initialPackage?.packagecost || '',
+    poojatype: initialPackage?.poojatype || 'package',
+    status: initialPackage?.status || 'active',
+    specifications:
+      Array.isArray(initialPackage?.specifications) &&
+      initialPackage.specifications.length > 0
+        ? initialPackage.specifications.map((s) => String(s || ''))
+        : [''],
   }));
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    const createdUrls = createdObjectUrlsRef.current;
+    return () => {
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const filteredSubCategories = useMemo(() => {
+    if (!formData.categoryid) return [];
+    return subCategories.filter(
+      (sub) =>
+        String(sub.categoryid ?? sub.mainCategoryId) ===
+        String(formData.categoryid)
+    );
+  }, [subCategories, formData.categoryid]);
 
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
@@ -43,109 +67,156 @@ export function PoojaPackageFormPage({
     }
   };
 
-  const handleTempleRowChange = (index, field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      temples: prev.temples.map((entry, idx) => {
-        if (idx !== index) return entry;
-        const updated = { ...entry, [field]: value };
-        if (field === 'templename' && value && !entry.location.trim()) {
-          const matched = temples.find(
-            (t) => t.templeName.toLowerCase() === value.toLowerCase()
-          );
-          if (matched) {
-            updated.location = [matched.city, matched.state].filter(Boolean).join(', ');
-          }
-        }
-        return updated;
-      }),
-    }));
-
-    const errorKey = `temple_${index}_${field}`;
-    if (errors[errorKey]) {
-      setErrors((prev) => ({ ...prev, [errorKey]: '' }));
-    }
-    if (field === 'templename' && errors[`temple_${index}_location`]) {
-      setErrors((prev) => ({ ...prev, [`temple_${index}_location`]: '' }));
-    }
-  };
-
-  const handleAddTempleRow = () => {
-    setFormData((prev) => ({
-      ...prev,
-      temples: [...prev.temples, createEmptyPackageTemple()],
-    }));
-  };
-
-  const handleRemoveTempleRow = (index) => {
+  const handleCategoryChange = (nextCategoryId) => {
     setFormData((prev) => {
-      if (prev.temples.length <= 1) return prev;
+      const stillValidSub = subCategories.some(
+        (sub) =>
+          String(sub.id) === String(prev.subcategoryid) &&
+          String(sub.categoryid ?? sub.mainCategoryId) === String(nextCategoryId)
+      );
       return {
         ...prev,
-        temples: prev.temples.filter((_, idx) => idx !== index),
+        categoryid: nextCategoryId,
+        subcategoryid: stillValidSub ? prev.subcategoryid : '',
+      };
+    });
+    setErrors((prev) => ({
+      ...prev,
+      categoryid: '',
+      subcategoryid: '',
+    }));
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      if (onNotify) onNotify('Please select a valid pooja image file.', 'error');
+      return;
+    }
+
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(previewUrl);
+    setImageSelection({ file, previewUrl });
+    if (errors.image) {
+      setErrors((prev) => ({ ...prev, image: '' }));
+    }
+  };
+
+  const handleClearImage = () => {
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+    setImageSelection(null);
+    setFormData((prev) => ({ ...prev, image: '' }));
+  };
+
+  const handleSpecChange = (index, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: prev.specifications.map((entry, idx) =>
+        idx === index ? value : entry
+      ),
+    }));
+    if (errors[`spec_${index}`]) {
+      setErrors((prev) => ({ ...prev, [`spec_${index}`]: '' }));
+    }
+  };
+
+  const handleAddSpecRow = () => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: [...prev.specifications, ''],
+    }));
+  };
+
+  const handleRemoveSpecRow = (index) => {
+    setFormData((prev) => {
+      if (prev.specifications.length <= 1) return prev;
+      return {
+        ...prev,
+        specifications: prev.specifications.filter((_, idx) => idx !== index),
       };
     });
   };
 
   const validate = () => {
     const nextErrors = {};
-    if (!formData.packagename.trim()) {
-      nextErrors.packagename = 'Package Name is required.';
+    if (!formData.categoryid) {
+      nextErrors.categoryid = 'Select a main category.';
+    }
+    if (!formData.subcategoryid) {
+      nextErrors.subcategoryid = 'Select a sub category.';
+    }
+    if (!formData.poojaname.trim()) {
+      nextErrors.poojaname = 'Pooja Name is required.';
     }
     if (
-      !formData.packagecost.toString().trim() ||
-      Number(formData.packagecost) <= 0
+      !formData.packageprice.toString().trim() ||
+      Number(formData.packageprice) <= 0
     ) {
-      nextErrors.packagecost = 'Enter a valid Package Cost.';
-    }
-    if (!formData.specifications.trim()) {
-      nextErrors.specifications = 'Specifications are required.';
+      nextErrors.packageprice = 'Enter a valid Package Price.';
     }
     if (!formData.description.trim()) {
       nextErrors.description = 'Description is required.';
     }
+    if (!imageSelection?.file && !formData.image.trim()) {
+      nextErrors.image = 'Upload a pooja image or enter an image URL.';
+    }
 
-    formData.temples.forEach((entry, idx) => {
-      if (!entry.templename.trim()) {
-        nextErrors[`temple_${idx}_templename`] = 'Temple Name is required.';
-      }
-      if (!entry.swamypower.trim()) {
-        nextErrors[`temple_${idx}_swamypower`] = 'Swamy Power is required.';
-      }
-      if (!entry.diet.trim()) {
-        nextErrors[`temple_${idx}_diet`] = 'Diet is required.';
-      }
-      if (!entry.location.trim()) {
-        nextErrors[`temple_${idx}_location`] = 'Location is required.';
-      }
-    });
+    const validSpecs = formData.specifications.filter((item) => item.trim());
+    if (validSpecs.length === 0) {
+      nextErrors.spec_0 = 'Enter at least one specification.';
+    }
 
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      if (onNotify) onNotify('Please complete all required pooja package fields.', 'error');
+      if (onNotify) {
+        onNotify('Please complete all required pooja package fields.', 'error');
+      }
       return;
     }
 
-    onSave({
-      id: initialPackage?.id || null,
-      packagename: formData.packagename.trim(),
+    const poojaModel = new PoojaPackageModel({
+      id: initialPackage?.id ?? null,
+      categoryid: Number(formData.categoryid) || formData.categoryid,
+      subcategoryid: Number(formData.subcategoryid) || formData.subcategoryid,
+      poojaname: formData.poojaname.trim(),
+      image: formData.image.trim(),
       description: formData.description.trim(),
-      packagecost: formData.packagecost.toString().trim(),
-      specifications: formData.specifications.trim(),
-      temples: formData.temples.map((entry) => ({
-        templename: entry.templename.trim(),
-        swamypower: entry.swamypower.trim(),
-        diet: entry.diet.trim(),
-        location: entry.location.trim(),
-      })),
+      specifications: formData.specifications
+        .map((item) => item.trim())
+        .filter(Boolean),
+      packageprice: formData.packageprice.toString().trim(),
+      poojatype: formData.poojatype || 'package',
+      status: formData.status || 'active',
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(poojaModel, {
+        imageFile: imageSelection?.file || null,
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const activeImagePreview = imageSelection?.previewUrl || formData.image.trim();
 
   return (
     <div className="page-content">
@@ -156,7 +227,12 @@ export function PoojaPackageFormPage({
           </h2>
           <p className="form-page-sub">Poojas &bull; Pooja Packages Entry Form</p>
         </div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
           <ArrowLeftIcon className="icon-circle-svg" />
           <span>Back to List</span>
         </button>
@@ -165,7 +241,9 @@ export function PoojaPackageFormPage({
       <section className="panel-card" aria-label="Pooja Package Form">
         <div className="panel-card-header">
           <h3 className="panel-card-title">
-            <span>{isEditing ? 'Edit Pooja Package Details' : 'New Pooja Package Registration'}</span>
+            <span>
+              {isEditing ? 'Edit Pooja Package Details' : 'New Pooja Package Registration'}
+            </span>
             <span className="panel-accent-tag">{isEditing ? 'Edit Mode' : 'New Entry'}</span>
           </h3>
         </div>
@@ -174,59 +252,196 @@ export function PoojaPackageFormPage({
           <form className="admin-form" onSubmit={handleSubmit} noValidate>
             <div className="form-grid-two">
               <div className="form-field">
-                <label className="form-label" htmlFor="pkg-name">
-                  Package Name <span className="form-required">*</span>
+                <label className="form-label" htmlFor="pkg-category">
+                  Main Category <span className="form-required">*</span>
                 </label>
-                <input
-                  id="pkg-name"
-                  name="packagename"
-                  type="text"
-                  className={`form-input ${errors.packagename ? 'has-error' : ''}`}
-                  placeholder="e.g., Navagraha Dosha Nivarana Package"
-                  value={formData.packagename}
-                  onChange={handleFieldChange}
+                <SearchableSelect
+                  id="pkg-category"
+                  value={formData.categoryid}
+                  options={categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.categoryname || cat.name,
+                  }))}
+                  onChange={handleCategoryChange}
+                  placeholder="Select Main Category"
+                  searchPlaceholder="Search main category..."
+                  hasError={Boolean(errors.categoryid)}
+                  allowClear
+                  ariaLabel="Select Main Category"
                 />
-                {errors.packagename && (
-                  <span className="form-error-text">{errors.packagename}</span>
+                {errors.categoryid && (
+                  <span className="form-error-text">{errors.categoryid}</span>
                 )}
               </div>
 
               <div className="form-field">
-                <label className="form-label" htmlFor="pkg-cost">
-                  Package Cost (&#8377;) <span className="form-required">*</span>
+                <label className="form-label" htmlFor="pkg-subcategory">
+                  Sub Category <span className="form-required">*</span>
                 </label>
-                <input
-                  id="pkg-cost"
-                  name="packagecost"
-                  type="number"
-                  min="1"
-                  className={`form-input ${errors.packagecost ? 'has-error' : ''}`}
-                  placeholder="e.g., 4500"
-                  value={formData.packagecost}
-                  onChange={handleFieldChange}
+                <SearchableSelect
+                  id="pkg-subcategory"
+                  value={formData.subcategoryid}
+                  options={filteredSubCategories.map((sub) => ({
+                    value: String(sub.id),
+                    label: sub.subcategoryname || sub.name,
+                  }))}
+                  onChange={(nextSubId) => {
+                    setFormData((prev) => ({ ...prev, subcategoryid: nextSubId }));
+                    if (errors.subcategoryid) {
+                      setErrors((prev) => ({ ...prev, subcategoryid: '' }));
+                    }
+                  }}
+                  placeholder={
+                    formData.categoryid
+                      ? 'Select Sub Category'
+                      : 'Select Main Category first'
+                  }
+                  searchPlaceholder="Search sub category..."
+                  disabled={!formData.categoryid}
+                  hasError={Boolean(errors.subcategoryid)}
+                  allowClear
+                  ariaLabel="Select Sub Category"
                 />
-                {errors.packagecost && (
-                  <span className="form-error-text">{errors.packagecost}</span>
+                {errors.subcategoryid && (
+                  <span className="form-error-text">{errors.subcategoryid}</span>
                 )}
               </div>
 
-              <div className="form-field form-field-full">
-                <label className="form-label" htmlFor="pkg-specs">
-                  Specifications <span className="form-required">*</span>
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-name">
+                  Pooja Name <span className="form-required">*</span>
                 </label>
-                <textarea
-                  id="pkg-specs"
-                  name="specifications"
-                  rows="2"
-                  className={`form-textarea ${errors.specifications ? 'has-error' : ''}`}
-                  placeholder="e.g., Includes Archana, Abhishekam, Vibhuti & Kumkum Prasadam Courier"
-                  value={formData.specifications}
+                <input
+                  id="pkg-name"
+                  name="poojaname"
+                  type="text"
+                  className={`form-input ${errors.poojaname ? 'has-error' : ''}`}
+                  placeholder="e.g., Pancha Boodha Stala Pooja Package - 5 temples"
+                  value={formData.poojaname}
                   onChange={handleFieldChange}
                 />
-                {errors.specifications && (
-                  <span className="form-error-text">{errors.specifications}</span>
+                {errors.poojaname && (
+                  <span className="form-error-text">{errors.poojaname}</span>
                 )}
               </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-price">
+                  Package Price (&#8377;) <span className="form-required">*</span>
+                </label>
+                <input
+                  id="pkg-price"
+                  name="packageprice"
+                  type="number"
+                  min="1"
+                  className={`form-input ${errors.packageprice ? 'has-error' : ''}`}
+                  placeholder="e.g., 925"
+                  value={formData.packageprice}
+                  onChange={handleFieldChange}
+                />
+                {errors.packageprice && (
+                  <span className="form-error-text">{errors.packageprice}</span>
+                )}
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-type">
+                  Pooja Type
+                </label>
+                <SearchableSelect
+                  id="pkg-type"
+                  value={formData.poojatype}
+                  options={[{ value: 'package', label: 'package' }]}
+                  onChange={(nextType) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      poojatype: nextType || 'package',
+                    }))
+                  }
+                  placeholder="package"
+                  searchPlaceholder="Search pooja type..."
+                  ariaLabel="Pooja Type"
+                />
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-status">
+                  Status <span className="form-required">*</span>
+                </label>
+                <SearchableSelect
+                  id="pkg-status"
+                  value={formData.status}
+                  options={[
+                    { value: 'active', label: 'active' },
+                    { value: 'inactive', label: 'inactive' },
+                  ]}
+                  onChange={(nextStatus) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: nextStatus || 'active',
+                    }))
+                  }
+                  placeholder="Select Status"
+                  searchPlaceholder="Search status..."
+                  ariaLabel="Status"
+                />
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-image-file">
+                  Upload Pooja Image (image) <span className="form-required">*</span>
+                </label>
+                <input
+                  id="pkg-image-file"
+                  type="file"
+                  accept="image/*"
+                  className={`form-input ${errors.image ? 'has-error' : ''}`}
+                  onChange={handleImageFileChange}
+                />
+                {errors.image && (
+                  <span className="form-error-text">{errors.image}</span>
+                )}
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="pkg-image-url">
+                  Or Image URL
+                </label>
+                <input
+                  id="pkg-image-url"
+                  name="image"
+                  type="text"
+                  className={`form-input ${errors.image ? 'has-error' : ''}`}
+                  placeholder="http://localhost:3000/uploads/poojas/..."
+                  value={formData.image}
+                  onChange={handleFieldChange}
+                />
+              </div>
+
+              {activeImagePreview && (
+                <div className="form-field form-field-full">
+                  <div className="support-payment-pending">
+                    <img
+                      src={activeImagePreview}
+                      alt={formData.poojaname || 'Pooja image preview'}
+                    />
+                    <div>
+                      <div>
+                        {imageSelection?.file
+                          ? `Selected: ${imageSelection.file.name}`
+                          : 'Saved Pooja Image Preview'}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleClearImage}
+                      >
+                        Remove Image
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="form-field form-field-full">
                 <label className="form-label" htmlFor="pkg-desc">
@@ -237,7 +452,7 @@ export function PoojaPackageFormPage({
                   name="description"
                   rows="3"
                   className={`form-textarea ${errors.description ? 'has-error' : ''}`}
-                  placeholder="Enter package overview, benefits, and ritual schedule"
+                  placeholder="e.g., Perform pooja at Pancha Boodha Stalams"
                   value={formData.description}
                   onChange={handleFieldChange}
                 />
@@ -250,122 +465,44 @@ export function PoojaPackageFormPage({
             <div className="event-temples-section">
               <div className="event-temples-header">
                 <span className="event-temples-title">
-                  Package Temples ({formData.temples.length})
+                  Specifications ({formData.specifications.length})
                 </span>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  onClick={handleAddTempleRow}
+                  onClick={handleAddSpecRow}
                 >
                   <PlusIcon className="icon-circle-svg" />
-                  <span>Add Temple</span>
+                  <span>Add Specification</span>
                 </button>
               </div>
 
-              {formData.temples.map((entry, idx) => (
-                <div key={`pkg-temple-row-${idx}`} className="package-temple-row">
+              {formData.specifications.map((spec, idx) => (
+                <div key={`pkg-spec-${idx}`} className="raasi-star-row">
                   <div className="form-field">
-                    <label className="form-label" htmlFor={`pkg-templename-${idx}`}>
-                      Temple Name <span className="form-required">*</span>
-                    </label>
-                    <SearchableSelect
-                      id={`pkg-templename-${idx}`}
-                      value={entry.templename}
-                      options={temples.map((t) => t.templeName)}
-                      onChange={(nextVal) =>
-                        handleTempleRowChange(idx, 'templename', nextVal)
-                      }
-                      placeholder="Select or search temple"
-                      searchPlaceholder="Search or type temple name..."
-                      hasError={Boolean(errors[`temple_${idx}_templename`])}
-                      allowClear
-                      allowCustom
-                      ariaLabel="Select Temple Name"
-                    />
-                    {errors[`temple_${idx}_templename`] && (
-                      <span className="form-error-text">
-                        {errors[`temple_${idx}_templename`]}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`pkg-swamypower-${idx}`}>
-                      Swamy Power <span className="form-required">*</span>
+                    <label className="form-label" htmlFor={`pkg-spec-input-${idx}`}>
+                      Specification {idx + 1} <span className="form-required">*</span>
                     </label>
                     <input
-                      id={`pkg-swamypower-${idx}`}
+                      id={`pkg-spec-input-${idx}`}
                       type="text"
-                      className={`form-input ${
-                        errors[`temple_${idx}_swamypower`] ? 'has-error' : ''
-                      }`}
-                      placeholder="e.g., Health & Prosperity"
-                      value={entry.swamypower}
-                      onChange={(e) =>
-                        handleTempleRowChange(idx, 'swamypower', e.target.value)
-                      }
+                      className={`form-input ${errors[`spec_${idx}`] ? 'has-error' : ''}`}
+                      placeholder="e.g., Air- Kalahasti Nathar Temple"
+                      value={spec}
+                      onChange={(e) => handleSpecChange(idx, e.target.value)}
                     />
-                    {errors[`temple_${idx}_swamypower`] && (
-                      <span className="form-error-text">
-                        {errors[`temple_${idx}_swamypower`]}
-                      </span>
+                    {errors[`spec_${idx}`] && (
+                      <span className="form-error-text">{errors[`spec_${idx}`]}</span>
                     )}
                   </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`pkg-diet-${idx}`}>
-                      Diet <span className="form-required">*</span>
-                    </label>
-                    <input
-                      id={`pkg-diet-${idx}`}
-                      type="text"
-                      className={`form-input ${
-                        errors[`temple_${idx}_diet`] ? 'has-error' : ''
-                      }`}
-                      placeholder="e.g., Sattvic Naivedyam"
-                      value={entry.diet}
-                      onChange={(e) =>
-                        handleTempleRowChange(idx, 'diet', e.target.value)
-                      }
-                    />
-                    {errors[`temple_${idx}_diet`] && (
-                      <span className="form-error-text">
-                        {errors[`temple_${idx}_diet`]}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`pkg-location-${idx}`}>
-                      Location <span className="form-required">*</span>
-                    </label>
-                    <input
-                      id={`pkg-location-${idx}`}
-                      type="text"
-                      className={`form-input ${
-                        errors[`temple_${idx}_location`] ? 'has-error' : ''
-                      }`}
-                      placeholder="e.g., Madurai, Tamil Nadu"
-                      value={entry.location}
-                      onChange={(e) =>
-                        handleTempleRowChange(idx, 'location', e.target.value)
-                      }
-                    />
-                    {errors[`temple_${idx}_location`] && (
-                      <span className="form-error-text">
-                        {errors[`temple_${idx}_location`]}
-                      </span>
-                    )}
-                  </div>
-
                   <div className="event-temple-remove-wrap">
                     <button
                       type="button"
                       className="icon-circle-btn is-danger"
-                      onClick={() => handleRemoveTempleRow(idx)}
-                      disabled={formData.temples.length <= 1}
-                      title="Remove temple"
-                      aria-label={`Remove temple row ${idx + 1}`}
+                      onClick={() => handleRemoveSpecRow(idx)}
+                      disabled={formData.specifications.length <= 1}
+                      title="Remove specification"
+                      aria-label={`Remove specification ${idx + 1}`}
                     >
                       <TrashIcon className="icon-circle-svg" />
                     </button>
@@ -375,11 +512,20 @@ export function PoojaPackageFormPage({
             </div>
 
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Pooja Package' : 'Save Pooja Package'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? 'Uploading & Saving...'
+                  : isEditing
+                    ? 'Update Pooja Package'
+                    : 'Save Pooja Package'}
               </button>
             </div>
           </form>

@@ -1,36 +1,50 @@
 import { useState } from 'react';
 import { ArrowLeftIcon } from '../components/Icons';
+import { CategoryModel } from '../models/CategoryModel';
 
-export function PoojaCategoryFormPage({ initialCategory, onSave, onCancel, onNotify }) {
+export function PoojaCategoryFormPage({
+  initialCategory,
+  onSave,
+  onCancel,
+  onNotify,
+}) {
   const isEditing = Boolean(initialCategory);
 
-  const [formData, setFormData] = useState(() => ({
-    name: initialCategory?.name || '',
-    status: initialCategory?.status || 'Active',
-  }));
+  const [categoryname, setCategoryname] = useState(
+    () => initialCategory?.categoryname || initialCategory?.name || ''
+  );
+  const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState({});
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }));
+    setCategoryname(e.target.value);
+    if (errors.categoryname) {
+      setErrors({});
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      setErrors({ name: 'Main category name is required.' });
+    if (isSaving) return;
+
+    const trimmed = categoryname.trim();
+    if (!trimmed) {
+      setErrors({ categoryname: 'Main category name is required.' });
       if (onNotify) onNotify('Please enter a main category name.', 'error');
       return;
     }
 
-    onSave({
-      ...formData,
-      id: initialCategory?.id || null,
-      name: formData.name.trim(),
+    const categoryModel = new CategoryModel({
+      id: initialCategory?.id ?? null,
+      categoryname: trimmed,
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(categoryModel);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -42,7 +56,12 @@ export function PoojaCategoryFormPage({ initialCategory, onSave, onCancel, onNot
           </h2>
           <p className="form-page-sub">Pooja Categories &bull; Main Category Entry Form</p>
         </div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
           <ArrowLeftIcon className="icon-circle-svg" />
           <span>Back to List</span>
         </button>
@@ -64,22 +83,35 @@ export function PoojaCategoryFormPage({ initialCategory, onSave, onCancel, onNot
               </label>
               <input
                 id="cat-name"
-                name="name"
+                name="categoryname"
                 type="text"
-                className={`form-input ${errors.name ? 'has-error' : ''}`}
-                placeholder="e.g., Archana"
-                value={formData.name}
+                className={`form-input ${errors.categoryname ? 'has-error' : ''}`}
+                placeholder="e.g., POOJA PACKAGE"
+                value={categoryname}
                 onChange={handleChange}
               />
-              {errors.name && <span className="form-error-text">{errors.name}</span>}
+              {errors.categoryname && (
+                <span className="form-error-text">{errors.categoryname}</span>
+              )}
             </div>
 
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Main Category' : 'Save Main Category'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? isEditing
+                    ? 'Updating...'
+                    : 'Saving...'
+                  : isEditing
+                    ? 'Update Main Category'
+                    : 'Save Main Category'}
               </button>
             </div>
           </form>

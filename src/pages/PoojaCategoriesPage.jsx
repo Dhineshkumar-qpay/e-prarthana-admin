@@ -4,6 +4,7 @@ import { TableToolbar } from '../components/TableToolbar';
 
 export function PoojaCategoriesPage({
   categories,
+  isLoading = false,
   globalSearch,
   defaultPageSize = 10,
   onAddCategory,
@@ -16,10 +17,11 @@ export function PoojaCategoriesPage({
   const [currentPage, setCurrentPage] = useState(1);
 
   const filteredCategories = categories.filter((item) => {
+    const catName = (item.categoryname || item.name || '').toLowerCase();
     const qGlobal = (globalSearch || '').trim().toLowerCase();
     const qTable = tableSearch.trim().toLowerCase();
-    if (qGlobal && !item.name.toLowerCase().includes(qGlobal)) return false;
-    if (qTable && !item.name.toLowerCase().includes(qTable)) return false;
+    if (qGlobal && !catName.includes(qGlobal)) return false;
+    if (qTable && !catName.includes(qTable)) return false;
     return true;
   });
 
@@ -67,7 +69,12 @@ export function PoojaCategoriesPage({
           }}
         />
         <div className="table-scroll">
-          {pagedCategories.length === 0 ? (
+          {isLoading ? (
+            <div className="empty-state">
+              <p className="empty-state-title">Loading Main Categories...</p>
+              <p>Fetching category records from the server.</p>
+            </div>
+          ) : pagedCategories.length === 0 ? (
             <div className="empty-state">
               <p className="empty-state-title">No Main Categories Found</p>
               <p>Try clearing your search or click Add Main Category.</p>
@@ -82,53 +89,56 @@ export function PoojaCategoriesPage({
                 </tr>
               </thead>
               <tbody>
-                {pagedCategories.map((cat, idx) => (
-                  <tr key={cat.id}>
-                    <td className="table-sno-col">{startIndex + idx + 1}</td>
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-view"
-                          onClick={() => onViewCategory(cat)}
-                          title="View main category"
-                          aria-label={`View ${cat.name}`}
-                        >
-                          <EyeIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn"
-                          onClick={() => onEditCategory(cat)}
-                          title="Edit main category"
-                          aria-label={`Edit ${cat.name}`}
-                        >
-                          <EditIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-danger"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Are you sure you want to delete main category "${cat.name}"?`
-                              )
-                            ) {
-                              onDeleteCategory(cat.id, cat.name);
-                            }
-                          }}
-                          title="Delete main category"
-                          aria-label={`Delete ${cat.name}`}
-                        >
-                          <TrashIcon className="icon-circle-svg" />
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="table-primary-cell">{cat.name}</div>
-                    </td>
-                  </tr>
-                ))}
+                {pagedCategories.map((cat, idx) => {
+                  const label = cat.categoryname || cat.name;
+                  return (
+                    <tr key={cat.id}>
+                      <td className="table-sno-col">{startIndex + idx + 1}</td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-view"
+                            onClick={() => onViewCategory(cat)}
+                            title="View main category"
+                            aria-label={`View ${label}`}
+                          >
+                            <EyeIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn"
+                            onClick={() => onEditCategory(cat)}
+                            title="Edit main category"
+                            aria-label={`Edit ${label}`}
+                          >
+                            <EditIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-danger"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Are you sure you want to delete main category "${label}"?`
+                                )
+                              ) {
+                                onDeleteCategory(cat.id, label);
+                              }
+                            }}
+                            title="Delete main category"
+                            aria-label={`Delete ${label}`}
+                          >
+                            <TrashIcon className="icon-circle-svg" />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-primary-cell">{label}</div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

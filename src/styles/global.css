@@ -809,6 +809,18 @@ textarea {
   color: #ffffff;
 }
 
+.icon-circle-btn.is-assign {
+  background-color: var(--color-amber-soft);
+  border-color: rgba(255, 204, 0, 0.45);
+  color: var(--color-primary-dark);
+}
+
+.icon-circle-btn.is-assign:hover {
+  background-color: var(--color-amber);
+  border-color: var(--color-amber);
+  color: var(--color-primary-dark);
+}
+
 .icon-circle-btn.is-danger {
   background-color: var(--color-secondary-soft);
   border-color: rgba(218, 36, 27, 0.2);
@@ -1348,7 +1360,25 @@ textarea {
   background-color: var(--color-surface);
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
+  max-width: 260px;
+  overflow-wrap: anywhere;
   transition: background-color var(--transition-fast);
+}
+
+.table-cell-clamp,
+.data-table tbody .table-primary-cell,
+.data-table tbody .table-sub-text,
+.data-table tbody td > div:not(.table-actions):not(.table-entity-cell):not(:has(.table-sub-text)):not(:has(.event-count-badge)),
+.approved-table tbody .table-cell-clamp,
+.gvt-subtable tbody .table-cell-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  line-height: 1.45;
 }
 
 .data-table tbody tr:last-child td {
@@ -2081,6 +2111,32 @@ textarea {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
+}
+
+.assign-temple-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.assign-temple-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.assign-temple-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary-dark);
 }
 
 .daily-temple-row {

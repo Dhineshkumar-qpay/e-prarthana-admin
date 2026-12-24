@@ -5,31 +5,40 @@ import { TableToolbar } from '../components/TableToolbar';
 
 export function TemplesPage({
   temples,
+  pagination,
+  isLoading = false,
   globalSearch,
   defaultPageSize = 10,
+  onPageChange,
   onAddTemple,
   onViewTemple,
   onEditTemple,
   onDeleteTemple,
 }) {
+  const [draftStateFilter, setDraftStateFilter] = useState('');
+  const [draftSortOrder, setDraftSortOrder] = useState('newest');
   const [stateFilter, setStateFilter] = useState('');
   const [sortOrder, setSortOrder] = useState('newest');
   const [tableSearch, setTableSearch] = useState('');
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [currentPage, setCurrentPage] = useState(1);
-  const uniqueStates = Array.from(new Set(temples.map((t) => t.state).filter(Boolean))).sort();
+
+  const uniqueStates = Array.from(
+    new Set(temples.map((t) => t.state).filter(Boolean))
+  ).sort();
   const quickStatePills = uniqueStates.slice(0, 3);
 
   const matchesTempleQuery = (item, query) => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
     return (
-      item.templeName.toLowerCase().includes(q) ||
-      item.city.toLowerCase().includes(q) ||
-      item.mainDeity.toLowerCase().includes(q) ||
-      item.district.toLowerCase().includes(q) ||
-      item.state.toLowerCase().includes(q) ||
-      item.location.toLowerCase().includes(q)
+      (item.templename || '').toLowerCase().includes(q) ||
+      (item.nearestdown || '').toLowerCase().includes(q) ||
+      (item.maindiety || '').toLowerCase().includes(q) ||
+      (item.district || '').toLowerCase().includes(q) ||
+      (item.state || '').toLowerCase().includes(q) ||
+      (item.location || '').toLowerCase().includes(q) ||
+      (item.description || '').toLowerCase().includes(q)
     );
   };
 
@@ -46,10 +55,37 @@ export function TemplesPage({
       return 0;
     });
 
-  const totalPages = Math.max(1, Math.ceil(filteredTemples.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * pageSize;
-  const pagedTemples = filteredTemples.slice(startIndex, startIndex + pageSize);
+  const hasLocalFilter = Boolean(
+    stateFilter || tableSearch.trim() || (globalSearch || '').trim()
+  );
+  const useServerPaging =
+    Boolean(onPageChange) &&
+    !hasLocalFilter &&
+    (pagination?.totalPages || 1) > 1;
+
+  const totalPages = useServerPaging
+    ? Math.max(1, pagination.totalPages)
+    : Math.max(1, Math.ceil(filteredTemples.length / pageSize));
+  const safePage = useServerPaging
+    ? Math.min(pagination.currentPage || 1, totalPages)
+    : Math.min(currentPage, totalPages);
+  const startIndex = useServerPaging
+    ? (safePage - 1) * (pagination.perPage || temples.length || pageSize)
+    : (safePage - 1) * pageSize;
+  const pagedTemples = useServerPaging
+    ? filteredTemples
+    : filteredTemples.slice(startIndex, startIndex + pageSize);
+  const totalSummaryCount = useServerPaging
+    ? pagination.totalItems
+    : filteredTemples.length;
+
+  const handleSelectPage = (nextPage) => {
+    if (useServerPaging) {
+      onPageChange(nextPage);
+    } else {
+      setCurrentPage(nextPage);
+    }
+  };
 
   return (
     <div className="page-content">
@@ -57,7 +93,7 @@ export function TemplesPage({
         <div className="filter-bar-left">
           <div>
             <div className="filter-summary-title">
-              Showing {filteredTemples.length} Temples
+              Showing {totalSummaryCount} Temples
             </div>
             <div className="filter-summary-sub">Based on EPrarthana catalog</div>
           </div>
@@ -65,10 +101,9 @@ export function TemplesPage({
           <div className="filter-pills-group" role="tablist" aria-label="Filter by state">
             <button
               type="button"
-              className={`filter-pill ${stateFilter === '' ? 'is-active' : ''}`}
+              className={`filter-pill ${draftStateFilter === '' ? 'is-active' : ''}`}
               onClick={() => {
-                setStateFilter('');
-                setCurrentPage(1);
+                setDraftStateFilter('');
               }}
             >
               All
@@ -77,10 +112,9 @@ export function TemplesPage({
               <button
                 key={st}
                 type="button"
-                className={`filter-pill ${stateFilter === st ? 'is-active' : ''}`}
+                className={`filter-pill ${draftStateFilter === st ? 'is-active' : ''}`}
                 onClick={() => {
-                  setStateFilter(st);
-                  setCurrentPage(1);
+                  setDraftStateFilter(st);
                 }}
               >
                 {st}
@@ -92,14 +126,13 @@ export function TemplesPage({
         <div className="filter-bar-right">
           <SearchableSelect
             variant="toolbar"
-            value={stateFilter}
+            value={draftStateFilter}
             options={[
               { value: '', label: 'All States' },
               ...uniqueStates.map((st) => ({ value: st, label: st })),
             ]}
             onChange={(nextState) => {
-              setStateFilter(nextState);
-              setCurrentPage(1);
+              setDraftStateFilter(nextState);
             }}
             placeholder="All States"
             searchPlaceholder="Search state..."
@@ -108,17 +141,29 @@ export function TemplesPage({
 
           <SearchableSelect
             variant="toolbar"
-            value={sortOrder}
+            value={draftSortOrder}
             options={[
               { value: 'newest', label: 'Newest' },
               { value: 'price-asc', label: 'Price: Low to High' },
               { value: 'price-desc', label: 'Price: High to Low' },
             ]}
-            onChange={(nextSort) => setSortOrder(nextSort)}
+            onChange={(nextSort) => setDraftSortOrder(nextSort)}
             placeholder="Sort temples"
             searchPlaceholder="Search sort option..."
             ariaLabel="Sort temples"
           />
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setStateFilter(draftStateFilter);
+              setSortOrder(draftSortOrder);
+              setCurrentPage(1);
+            }}
+          >
+            Fetch
+          </button>
 
           <button
             type="button"
@@ -138,7 +183,7 @@ export function TemplesPage({
             setTableSearch(val);
             setCurrentPage(1);
           }}
-          searchPlaceholder="Search temples, city, deity..."
+          searchPlaceholder="Search temples, deity, town, location..."
           pageSize={pageSize}
           onPageSizeChange={(nextSize) => {
             setPageSize(nextSize);
@@ -146,7 +191,12 @@ export function TemplesPage({
           }}
         />
         <div className="table-scroll">
-          {pagedTemples.length === 0 ? (
+          {isLoading ? (
+            <div className="empty-state">
+              <p className="empty-state-title">Loading Temples...</p>
+              <p>Fetching temple records from the server.</p>
+            </div>
+          ) : pagedTemples.length === 0 ? (
             <div className="empty-state">
               <p className="empty-state-title">No Temples Found</p>
               <p>Adjust your search filters or click Add Temple.</p>
@@ -157,9 +207,10 @@ export function TemplesPage({
                 <tr>
                   <th className="table-sno-col">S.No</th>
                   <th>Actions</th>
+                  <th>Image</th>
                   <th>Temple</th>
                   <th>Main Deity</th>
-                  <th>City / Nearest Town</th>
+                  <th>Nearest Town &amp; Location</th>
                   <th>District &amp; State</th>
                   <th>Price</th>
                   <th>Lead Time</th>
@@ -176,7 +227,7 @@ export function TemplesPage({
                           className="icon-circle-btn is-view"
                           onClick={() => onViewTemple(temple)}
                           title="View temple"
-                          aria-label={`View ${temple.templeName}`}
+                          aria-label={`View ${temple.templename}`}
                         >
                           <EyeIcon className="icon-circle-svg" />
                         </button>
@@ -185,7 +236,7 @@ export function TemplesPage({
                           className="icon-circle-btn"
                           onClick={() => onEditTemple(temple)}
                           title="Edit temple"
-                          aria-label={`Edit ${temple.templeName}`}
+                          aria-label={`Edit ${temple.templename}`}
                         >
                           <EditIcon className="icon-circle-svg" />
                         </button>
@@ -195,28 +246,46 @@ export function TemplesPage({
                           onClick={() => {
                             if (
                               window.confirm(
-                                `Are you sure you want to delete temple "${temple.templeName}"?`
+                                `Are you sure you want to delete temple "${temple.templename}"?`
                               )
                             ) {
-                              onDeleteTemple(temple.id, temple.templeName);
+                              onDeleteTemple(temple.id, temple.templename);
                             }
                           }}
                           title="Delete temple"
-                          aria-label={`Delete ${temple.templeName}`}
+                          aria-label={`Delete ${temple.templename}`}
                         >
                           <TrashIcon className="icon-circle-svg" />
                         </button>
                       </div>
                     </td>
                     <td>
+                      {temple.thumbnailimage ? (
+                        <img
+                          src={temple.thumbnailimage}
+                          alt={temple.templename}
+                          className="gvt-temple-thumb"
+                        />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
                       <div className="table-entity-cell">
-                        <div className="table-primary-cell">{temple.templeName}</div>
+                        <div className="table-primary-cell">{temple.templename}</div>
                       </div>
                     </td>
-                    <td>{temple.mainDeity}</td>
                     <td>
-                      <div>{temple.city}</div>
-                      <div className="table-sub-text">Near: {temple.nearestTown}</div>
+                      <div>{temple.maindiety}</div>
+                      {temple.otherdieties.length > 0 && (
+                        <div className="table-sub-text">
+                          Other: {temple.otherdieties.join(', ')}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div>{temple.nearestdown}</div>
+                      <div className="table-sub-text">{temple.location}</div>
                     </td>
                     <td>
                       <div>{temple.district}</div>
@@ -224,7 +293,9 @@ export function TemplesPage({
                     </td>
                     <td className="price-tag">&#8377;{temple.price}</td>
                     <td>
-                      <span className="status-pill-outline is-amber">{temple.leadTime}</span>
+                      <span className="status-pill-outline is-amber">
+                        {temple.leadtime}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -236,7 +307,7 @@ export function TemplesPage({
 
       <div className="table-pagination-bar">
         <span className="pagination-summary">
-          Showing {pagedTemples.length} from {filteredTemples.length} data
+          Showing {pagedTemples.length} from {totalSummaryCount} data
         </span>
 
         <div className="pagination-controls">
@@ -244,7 +315,7 @@ export function TemplesPage({
             type="button"
             className="pagination-nav-btn"
             disabled={safePage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            onClick={() => handleSelectPage(Math.max(1, safePage - 1))}
           >
             &laquo; Previous
           </button>
@@ -257,7 +328,7 @@ export function TemplesPage({
                   key={pageNum}
                   type="button"
                   className={`pagination-page-num ${pageNum === safePage ? 'is-current' : ''}`}
-                  onClick={() => setCurrentPage(pageNum)}
+                  onClick={() => handleSelectPage(pageNum)}
                 >
                   {pageNum}
                 </button>
@@ -269,7 +340,7 @@ export function TemplesPage({
             type="button"
             className="pagination-nav-btn"
             disabled={safePage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => handleSelectPage(Math.min(totalPages, safePage + 1))}
           >
             Next &raquo;
           </button>

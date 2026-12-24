@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
+import { TempleSearchSelect } from '../components/TempleSearchSelect';
 import { FESTIVAL_DAYS } from '../data/initialData';
 
 const MONTHS = [
@@ -57,19 +58,24 @@ export function FastingDayFormPage({
     }
   };
 
-  const handleTempleChange = (index, field, value) => {
+  const handleTempleChange = (index, field, value, matchedFromSearch = null) => {
     setFormData((prev) => ({
       ...prev,
       temples: prev.temples.map((temple, templeIndex) => {
         if (templeIndex !== index) return temple;
         const updated = { ...temple, [field]: value };
         if (field === 'templename' && value) {
-          const matched = temples.find(
-            (item) => item.templeName.toLowerCase() === value.toLowerCase()
-          );
+          const matched =
+            matchedFromSearch ||
+            temples.find(
+              (item) =>
+                (item.templeName || item.templename || '').toLowerCase() ===
+                value.toLowerCase()
+            );
           if (matched) {
-            if (!temple.diety.trim() && matched.mainDeity) {
-              updated.diety = matched.mainDeity;
+            const deityVal = matched.mainDeity || matched.maindiety || '';
+            if (!temple.diety.trim() && deityVal) {
+              updated.diety = deityVal;
             }
             if (!temple.price.toString().trim() && matched.price) {
               updated.price = matched.price;
@@ -281,13 +287,16 @@ export function FastingDayFormPage({
                     <label className="form-label" htmlFor={`fasting-temple-${index}`}>
                       Temple <span className="form-required">*</span>
                     </label>
-                    <SearchableSelect
+                    <TempleSearchSelect
                       id={`fasting-temple-${index}`}
                       value={temple.templename}
-                      options={temples.map((item) => item.templeName)}
-                      onChange={(value) => handleTempleChange(index, 'templename', value)}
+                      valueMode="name"
+                      temples={temples}
+                      onChange={(value, matchedTemple) =>
+                        handleTempleChange(index, 'templename', value, matchedTemple)
+                      }
                       placeholder="Select or search temple"
-                      searchPlaceholder="Search or type temple name..."
+                      searchPlaceholder="Type 3+ letters to search temple..."
                       hasError={Boolean(errors[`temples_${index}_templename`])}
                       allowClear
                       allowCustom

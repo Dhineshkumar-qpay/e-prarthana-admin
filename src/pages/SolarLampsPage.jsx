@@ -152,7 +152,9 @@ export function SolarLampsPage({
                       <div className="table-primary-cell">{item.name}</div>
                     </td>
                     <td className="price-tag">&#8377;{item.price}</td>
-                    <td>{item.specifications}</td>
+                    <td>
+                      <div className="table-cell-clamp">{item.specifications}</div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

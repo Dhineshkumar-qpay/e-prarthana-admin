@@ -38,17 +38,6 @@ export function OrdersPage({
     setSelectedMonth(preset.value);
     setFromDateInput(preset.from);
     setToDateInput(preset.to);
-    setAppliedRange({ from: preset.from, to: preset.to });
-    setCurrentPage(1);
-
-    if (onNotify) {
-      const count = orders.filter((item) => {
-        if (preset.from && item.orderDateIso < preset.from) return false;
-        if (preset.to && item.orderDateIso > preset.to) return false;
-        return true;
-      }).length;
-      onNotify(`Fetched ${count} order(s) for ${preset.label}.`, 'success');
-    }
   };
 
   const handleFetchByDate = (e) => {
@@ -250,7 +239,9 @@ export function OrdersPage({
                       <div>{ord.customerName}</div>
                       <div className="table-sub-text">{ord.email}</div>
                     </td>
-                    <td>{ord.templeName}</td>
+                    <td>
+                      <div className="table-cell-clamp">{ord.templeName}</div>
+                    </td>
                     <td className="price-tag">&#8377;{ord.amount}</td>
                     <td>
                       <span className={getStatusPillClass(ord.orderStatus)}>

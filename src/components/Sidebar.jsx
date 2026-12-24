@@ -35,6 +35,7 @@ export function Sidebar({
   specificPoojaCount,
   starRaasiPoojaCount,
   monthlyPoojaCount,
+  assignPoojaTempleCount,
   dailyPoojaCount,
   fastingDayCount,
   raasiCount,
@@ -55,6 +56,7 @@ export function Sidebar({
     activeMenu === 'specific-poojas' ||
     activeMenu === 'star-raasi-poojas' ||
     activeMenu === 'monthly-poojas' ||
+    activeMenu === 'assign-pooja-temples' ||
     activeMenu === 'daily-poojas' ||
     activeMenu === 'fasting-days';
   const isFreebiesGroupActive = [
@@ -240,6 +242,19 @@ export function Sidebar({
                     <span>Monthly Pooja</span>
                   </span>
                   <span className="sidebar-nav-count">{monthlyPoojaCount}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`sidebar-subitem ${activeMenu === 'assign-pooja-temples' ? 'is-active' : ''
+                    }`}
+                  onClick={() => handleSelect('assign-pooja-temples')}
+                >
+                  <span className="sidebar-subitem-left">
+                    <span className="sidebar-sub-dot" aria-hidden="true" />
+                    <span>Assign Pooja Temple</span>
+                  </span>
+                  <span className="sidebar-nav-count">{assignPoojaTempleCount}</span>
                 </button>
 
                 <button

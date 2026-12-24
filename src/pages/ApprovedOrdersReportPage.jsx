@@ -186,9 +186,13 @@ export function ApprovedOrdersReportPage({ orders = [], onNotify }) {
                       </button>
                     </td>
                     <td>{item.orderDateLabel}</td>
-                    <td>{item.email}</td>
+                    <td>
+                      <div className="table-cell-clamp">{item.email}</div>
+                    </td>
                     <td>{item.shippingCountry}</td>
-                    <td>{item.eventType}</td>
+                    <td>
+                      <div className="table-cell-clamp">{item.eventType}</div>
+                    </td>
                     <td>{item.orderStatus}</td>
                   </tr>
                 ))}

@@ -1,29 +1,26 @@
 import { useState } from 'react';
 import appLogo from '../assets/eprarthana-logo.png';
 import { EyeIcon, LockIcon } from '../components/Icons';
+import { apiService } from '../services/api_service';
 
-const DEFAULT_CREDENTIALS = {
-  username: 'admin',
-  password: 'admin123',
-};
-
-export function LoginPage({
-  onLogin,
-  onNotify,
-  expectedPassword = DEFAULT_CREDENTIALS.password,
-}) {
-  const [username, setUsername] = useState('');
+export function LoginPage({ onLogin, onNotify }) {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const trimmedUser = username.trim();
+    if (isSubmitting) return;
+
+    const trimmedEmail = email.trim();
     const nextErrors = {};
 
-    if (!trimmedUser) {
-      nextErrors.username = 'Username is required.';
+    if (!trimmedEmail) {
+      nextErrors.email = 'Email is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = 'Enter a valid email address.';
     }
     if (!password) {
       nextErrors.password = 'Password is required.';
@@ -32,27 +29,38 @@ export function LoginPage({
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       if (onNotify) {
-        onNotify('Please enter both username and password.', 'error');
-      }
-      return;
-    }
-
-    if (
-      trimmedUser.toLowerCase() !== DEFAULT_CREDENTIALS.username ||
-      password !== expectedPassword
-    ) {
-      setErrors({
-        username: 'Invalid username or password.',
-        password: 'Invalid username or password.',
-      });
-      if (onNotify) {
-        onNotify('Invalid username or password.', 'error');
+        onNotify('Please enter a valid email and password.', 'error');
       }
       return;
     }
 
     setErrors({});
-    onLogin({ username: trimmedUser });
+    setIsSubmitting(true);
+
+    try {
+      const response = await apiService.login({
+        email: trimmedEmail,
+        password,
+      });
+
+      onLogin({
+        email: trimmedEmail,
+        token: response?.data?.token,
+        userid: response?.data?.userid,
+        message: response?.message || 'Login successful',
+      });
+    } catch (error) {
+      const message = error?.message || 'Invalid email or password.';
+      setErrors({
+        email: ' ',
+        password: message,
+      });
+      if (onNotify) {
+        onNotify(message, 'error');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -70,31 +78,31 @@ export function LoginPage({
           </div>
           <h1 className="login-title">Admin Portal Sign In</h1>
           <p className="login-subtitle">
-            Enter your username and password to access the dashboard
+            Enter your email and password to access the dashboard
           </p>
         </div>
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className="form-field">
-            <label className="form-label" htmlFor="login-username">
-              Username <span className="form-required">*</span>
+            <label className="form-label" htmlFor="login-email">
+              Email <span className="form-required">*</span>
             </label>
             <input
-              id="login-username"
-              type="text"
-              autoComplete="username"
-              className={`form-input ${errors.username ? 'has-error' : ''}`}
-              placeholder="Enter username"
-              value={username}
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              className={`form-input ${errors.email ? 'has-error' : ''}`}
+              placeholder="Enter email"
+              value={email}
               onChange={(e) => {
-                setUsername(e.target.value);
-                if (errors.username) {
-                  setErrors((prev) => ({ ...prev, username: '' }));
+                setEmail(e.target.value);
+                if (errors.email || errors.password) {
+                  setErrors({});
                 }
               }}
             />
-            {errors.username && (
-              <span className="form-error-text">{errors.username}</span>
+            {errors.email && errors.email.trim() && (
+              <span className="form-error-text">{errors.email}</span>
             )}
           </div>
 
@@ -114,8 +122,8 @@ export function LoginPage({
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  if (errors.password) {
-                    setErrors((prev) => ({ ...prev, password: '' }));
+                  if (errors.password || errors.email) {
+                    setErrors({});
                   }
                 }}
               />
@@ -133,15 +141,20 @@ export function LoginPage({
             )}
           </div>
 
-          <button type="submit" className="btn btn-primary login-submit-btn">
+          <button
+            type="submit"
+            className="btn btn-primary login-submit-btn"
+            disabled={isSubmitting}
+          >
             <LockIcon className="sidebar-nav-icon" />
-            <span>Sign In</span>
+            <span>{isSubmitting ? 'Signing In...' : 'Sign In'}</span>
           </button>
         </form>
 
         <div className="login-hint-box">
           <span>
-            Demo Credentials: <strong>admin</strong> / <strong>admin123</strong>
+            Demo Credentials: <strong>admin@eprarthana.com</strong> /{' '}
+            <strong>Admin@123</strong>
           </span>
         </div>
       </section>

@@ -1,37 +1,56 @@
-import { useState } from 'react';
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../components/Icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftIcon } from '../components/Icons';
 import { SearchableSelect } from '../components/SearchableSelect';
-
-const createEmptyKovilEntry = () => ({
-  templename: '',
-  deity: '',
-  price: '',
-  poojadate: '',
-});
+import { PoojaPackageModel } from '../models/PoojaPackageModel';
 
 export function MonthlyPoojaFormPage({
   initialMonthlyPooja,
-  temples,
+  categories = [],
+  subCategories = [],
   onSave,
   onCancel,
   onNotify,
 }) {
   const isEditing = Boolean(initialMonthlyPooja);
 
+  const [isSaving, setIsSaving] = useState(false);
+  const [imageSelection, setImageSelection] = useState(null);
+  const createdObjectUrlsRef = useRef([]);
+
   const [formData, setFormData] = useState(() => ({
+    categoryid:
+      initialMonthlyPooja?.categoryid !== undefined &&
+      initialMonthlyPooja?.categoryid !== null
+        ? String(initialMonthlyPooja.categoryid)
+        : '',
+    subcategoryid:
+      initialMonthlyPooja?.subcategoryid !== undefined &&
+      initialMonthlyPooja?.subcategoryid !== null
+        ? String(initialMonthlyPooja.subcategoryid)
+        : '',
     poojaname: initialMonthlyPooja?.poojaname || '',
+    image: initialMonthlyPooja?.image || '',
     description: initialMonthlyPooja?.description || '',
-    kovil:
-      Array.isArray(initialMonthlyPooja?.kovil) && initialMonthlyPooja.kovil.length > 0
-        ? initialMonthlyPooja.kovil.map((entry) => ({
-            templename: entry.templename || '',
-            deity: entry.deity || entry.diety || '',
-            price: entry.price || '',
-            poojadate: entry.poojadate || '',
-          }))
-        : [createEmptyKovilEntry()],
+    poojatype: initialMonthlyPooja?.poojatype || 'monthly',
+    status: initialMonthlyPooja?.status || 'active',
   }));
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    const createdUrls = createdObjectUrlsRef.current;
+    return () => {
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const filteredSubCategories = useMemo(() => {
+    if (!formData.categoryid) return [];
+    return subCategories.filter(
+      (sub) =>
+        String(sub.categoryid ?? sub.mainCategoryId) ===
+        String(formData.categoryid)
+    );
+  }, [subCategories, formData.categoryid]);
 
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
@@ -41,106 +60,107 @@ export function MonthlyPoojaFormPage({
     }
   };
 
-  const handleKovilChange = (index, field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      kovil: prev.kovil.map((entry, idx) => {
-        if (idx !== index) return entry;
-        const updated = { ...entry, [field]: value };
-        if (field === 'templename' && value) {
-          const matched = temples.find(
-            (t) => t.templeName.toLowerCase() === value.toLowerCase()
-          );
-          if (matched) {
-            if (!entry.deity.trim() && matched.mainDeity) {
-              updated.deity = matched.mainDeity;
-            }
-            if (!entry.price.toString().trim() && matched.price) {
-              updated.price = matched.price;
-            }
-          }
-        }
-        return updated;
-      }),
-    }));
-
-    setErrors((prev) => ({
-      ...prev,
-      [`kovil_${index}_${field}`]: '',
-      ...(field === 'templename'
-        ? {
-            [`kovil_${index}_deity`]: '',
-            [`kovil_${index}_price`]: '',
-          }
-        : {}),
-    }));
-  };
-
-  const handleAddKovilRow = () => {
-    setFormData((prev) => ({
-      ...prev,
-      kovil: [...prev.kovil, createEmptyKovilEntry()],
-    }));
-  };
-
-  const handleRemoveKovilRow = (index) => {
+  const handleCategoryChange = (nextCategoryId) => {
     setFormData((prev) => {
-      if (prev.kovil.length <= 1) return prev;
+      const stillValidSub = subCategories.some(
+        (sub) =>
+          String(sub.id) === String(prev.subcategoryid) &&
+          String(sub.categoryid ?? sub.mainCategoryId) === String(nextCategoryId)
+      );
       return {
         ...prev,
-        kovil: prev.kovil.filter((_, idx) => idx !== index),
+        categoryid: nextCategoryId,
+        subcategoryid: stillValidSub ? prev.subcategoryid : '',
       };
     });
+    setErrors((prev) => ({
+      ...prev,
+      categoryid: '',
+      subcategoryid: '',
+    }));
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      if (onNotify) onNotify('Please select a valid pooja image file.', 'error');
+      return;
+    }
+
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(previewUrl);
+    setImageSelection({ file, previewUrl });
+  };
+
+  const handleClearImage = () => {
+    if (imageSelection?.previewUrl) {
+      URL.revokeObjectURL(imageSelection.previewUrl);
+    }
+    setImageSelection(null);
+    setFormData((prev) => ({ ...prev, image: '' }));
   };
 
   const validate = () => {
     const nextErrors = {};
+    if (!formData.categoryid) {
+      nextErrors.categoryid = 'Select a main category.';
+    }
+    if (!formData.subcategoryid) {
+      nextErrors.subcategoryid = 'Select a sub category.';
+    }
     if (!formData.poojaname.trim()) {
       nextErrors.poojaname = 'Pooja Name is required.';
     }
     if (!formData.description.trim()) {
       nextErrors.description = 'Description is required.';
     }
-
-    formData.kovil.forEach((entry, idx) => {
-      if (!entry.templename.trim()) {
-        nextErrors[`kovil_${idx}_templename`] = 'Temple Name is required.';
-      }
-      if (!entry.deity.trim()) {
-        nextErrors[`kovil_${idx}_deity`] = 'Deity is required.';
-      }
-      if (!entry.price.toString().trim() || Number(entry.price) <= 0) {
-        nextErrors[`kovil_${idx}_price`] = 'Enter a valid Price.';
-      }
-      if (!entry.poojadate.trim()) {
-        nextErrors[`kovil_${idx}_poojadate`] = 'Pooja Date is required.';
-      }
-    });
-
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      if (onNotify) onNotify('Please complete all required monthly pooja fields.', 'error');
+      if (onNotify) {
+        onNotify('Please complete all required monthly pooja fields.', 'error');
+      }
       return;
     }
 
-    onSave({
-      id: initialMonthlyPooja?.id || null,
+    const monthlyModel = new PoojaPackageModel({
+      id: initialMonthlyPooja?.id ?? null,
+      categoryid: Number(formData.categoryid) || formData.categoryid,
+      subcategoryid: Number(formData.subcategoryid) || formData.subcategoryid,
       poojaname: formData.poojaname.trim(),
+      image: formData.image.trim() || null,
       description: formData.description.trim(),
-      kovil: formData.kovil.map((entry) => ({
-        templename: entry.templename.trim(),
-        deity: entry.deity.trim(),
-        price: entry.price.toString().trim(),
-        poojadate: entry.poojadate.trim(),
-      })),
+      specifications: null,
+      packageprice: null,
+      poojatype: formData.poojatype || 'monthly',
+      status: formData.status || 'active',
     });
+
+    setIsSaving(true);
+    try {
+      await onSave(monthlyModel, {
+        imageFile: imageSelection?.file || null,
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const activeImagePreview = imageSelection?.previewUrl || formData.image.trim();
 
   return (
     <div className="page-content">
@@ -151,7 +171,12 @@ export function MonthlyPoojaFormPage({
           </h2>
           <p className="form-page-sub">Poojas &bull; Monthly Pooja Entry Form</p>
         </div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
           <ArrowLeftIcon className="icon-circle-svg" />
           <span>Back to List</span>
         </button>
@@ -160,176 +185,224 @@ export function MonthlyPoojaFormPage({
       <section className="panel-card" aria-label="Monthly Pooja Form">
         <div className="panel-card-header">
           <h3 className="panel-card-title">
-            <span>{isEditing ? 'Edit Monthly Pooja Details' : 'New Monthly Pooja Registration'}</span>
-            <span className="panel-accent-tag">{isEditing ? 'Edit Mode' : 'New Entry'}</span>
+            <span>
+              {isEditing
+                ? 'Edit Monthly Pooja Details'
+                : 'New Monthly Pooja Registration'}
+            </span>
+            <span className="panel-accent-tag">
+              {isEditing ? 'Edit Mode' : 'New Entry'}
+            </span>
           </h3>
         </div>
 
         <div className="panel-card-body">
           <form className="admin-form" onSubmit={handleSubmit} noValidate>
-            <div className="form-field">
-              <label className="form-label" htmlFor="monthly-pooja-name">
-                Pooja Name <span className="form-required">*</span>
-              </label>
-              <input
-                id="monthly-pooja-name"
-                name="poojaname"
-                type="text"
-                className={`form-input ${errors.poojaname ? 'has-error' : ''}`}
-                placeholder="e.g., Pradosham Monthly Abhishekam"
-                value={formData.poojaname}
-                onChange={handleFieldChange}
-              />
-              {errors.poojaname && (
-                <span className="form-error-text">{errors.poojaname}</span>
-              )}
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="monthly-pooja-desc">
-                Description <span className="form-required">*</span>
-              </label>
-              <textarea
-                id="monthly-pooja-desc"
-                name="description"
-                rows="3"
-                className={`form-textarea ${errors.description ? 'has-error' : ''}`}
-                placeholder="Enter monthly pooja significance and sankalpam details"
-                value={formData.description}
-                onChange={handleFieldChange}
-              />
-              {errors.description && (
-                <span className="form-error-text">{errors.description}</span>
-              )}
-            </div>
-
-            <div className="event-temples-section">
-              <div className="event-temples-header">
-                <span className="event-temples-title">
-                  Kovil List ({formData.kovil.length})
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={handleAddKovilRow}
-                >
-                  <PlusIcon className="icon-circle-svg" />
-                  <span>Add Kovil</span>
-                </button>
+            <div className="form-grid-two">
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-category">
+                  Main Category <span className="form-required">*</span>
+                </label>
+                <SearchableSelect
+                  id="monthly-category"
+                  value={formData.categoryid}
+                  options={categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.categoryname || cat.name,
+                  }))}
+                  onChange={handleCategoryChange}
+                  placeholder="Select Main Category"
+                  searchPlaceholder="Search main category..."
+                  hasError={Boolean(errors.categoryid)}
+                  allowClear
+                  ariaLabel="Select Main Category"
+                />
+                {errors.categoryid && (
+                  <span className="form-error-text">{errors.categoryid}</span>
+                )}
               </div>
 
-              {formData.kovil.map((entry, idx) => (
-                <div key={`kovil-row-${idx}`} className="package-temple-row">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`kovil-temple-${idx}`}>
-                      Temple Name <span className="form-required">*</span>
-                    </label>
-                    <SearchableSelect
-                      id={`kovil-temple-${idx}`}
-                      value={entry.templename}
-                      options={temples.map((t) => t.templeName)}
-                      onChange={(nextVal) =>
-                        handleKovilChange(idx, 'templename', nextVal)
-                      }
-                      placeholder="Select or search temple"
-                      searchPlaceholder="Search or type temple name..."
-                      hasError={Boolean(errors[`kovil_${idx}_templename`])}
-                      allowClear
-                      allowCustom
-                      ariaLabel="Temple Name"
-                    />
-                    {errors[`kovil_${idx}_templename`] && (
-                      <span className="form-error-text">
-                        {errors[`kovil_${idx}_templename`]}
-                      </span>
-                    )}
-                  </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-subcategory">
+                  Sub Category <span className="form-required">*</span>
+                </label>
+                <SearchableSelect
+                  id="monthly-subcategory"
+                  value={formData.subcategoryid}
+                  options={filteredSubCategories.map((sub) => ({
+                    value: String(sub.id),
+                    label: sub.subcategoryname || sub.name,
+                  }))}
+                  onChange={(nextSubId) => {
+                    setFormData((prev) => ({ ...prev, subcategoryid: nextSubId }));
+                    if (errors.subcategoryid) {
+                      setErrors((prev) => ({ ...prev, subcategoryid: '' }));
+                    }
+                  }}
+                  placeholder={
+                    formData.categoryid
+                      ? 'Select Sub Category'
+                      : 'Select Main Category first'
+                  }
+                  searchPlaceholder="Search sub category..."
+                  disabled={!formData.categoryid}
+                  hasError={Boolean(errors.subcategoryid)}
+                  allowClear
+                  ariaLabel="Select Sub Category"
+                />
+                {errors.subcategoryid && (
+                  <span className="form-error-text">{errors.subcategoryid}</span>
+                )}
+              </div>
 
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`kovil-deity-${idx}`}>
-                      Deity <span className="form-required">*</span>
-                    </label>
-                    <input
-                      id={`kovil-deity-${idx}`}
-                      type="text"
-                      className={`form-input ${
-                        errors[`kovil_${idx}_deity`] ? 'has-error' : ''
-                      }`}
-                      placeholder="e.g., Lord Shiva"
-                      value={entry.deity}
-                      onChange={(e) => handleKovilChange(idx, 'deity', e.target.value)}
-                    />
-                    {errors[`kovil_${idx}_deity`] && (
-                      <span className="form-error-text">
-                        {errors[`kovil_${idx}_deity`]}
-                      </span>
-                    )}
-                  </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-pooja-name">
+                  Pooja Name <span className="form-required">*</span>
+                </label>
+                <input
+                  id="monthly-pooja-name"
+                  name="poojaname"
+                  type="text"
+                  className={`form-input ${errors.poojaname ? 'has-error' : ''}`}
+                  placeholder="e.g., Sashti Pooja"
+                  value={formData.poojaname}
+                  onChange={handleFieldChange}
+                />
+                {errors.poojaname && (
+                  <span className="form-error-text">{errors.poojaname}</span>
+                )}
+              </div>
 
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`kovil-price-${idx}`}>
-                      Price (&#8377;) <span className="form-required">*</span>
-                    </label>
-                    <input
-                      id={`kovil-price-${idx}`}
-                      type="number"
-                      min="1"
-                      className={`form-input ${
-                        errors[`kovil_${idx}_price`] ? 'has-error' : ''
-                      }`}
-                      placeholder="e.g., 1500"
-                      value={entry.price}
-                      onChange={(e) => handleKovilChange(idx, 'price', e.target.value)}
-                    />
-                    {errors[`kovil_${idx}_price`] && (
-                      <span className="form-error-text">
-                        {errors[`kovil_${idx}_price`]}
-                      </span>
-                    )}
-                  </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-pooja-type">
+                  Pooja Type
+                </label>
+                <SearchableSelect
+                  id="monthly-pooja-type"
+                  value={formData.poojatype}
+                  options={[{ value: 'monthly', label: 'monthly' }]}
+                  onChange={(nextType) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      poojatype: nextType || 'monthly',
+                    }))
+                  }
+                  placeholder="monthly"
+                  searchPlaceholder="Search pooja type..."
+                  ariaLabel="Pooja Type"
+                />
+              </div>
 
-                  <div className="form-field">
-                    <label className="form-label" htmlFor={`kovil-date-${idx}`}>
-                      Pooja Date <span className="form-required">*</span>
-                    </label>
-                    <input
-                      id={`kovil-date-${idx}`}
-                      type="date"
-                      className={`form-input ${
-                        errors[`kovil_${idx}_poojadate`] ? 'has-error' : ''
-                      }`}
-                      value={entry.poojadate}
-                      onChange={(e) => handleKovilChange(idx, 'poojadate', e.target.value)}
-                    />
-                    {errors[`kovil_${idx}_poojadate`] && (
-                      <span className="form-error-text">
-                        {errors[`kovil_${idx}_poojadate`]}
-                      </span>
-                    )}
-                  </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-pooja-status">
+                  Status <span className="form-required">*</span>
+                </label>
+                <SearchableSelect
+                  id="monthly-pooja-status"
+                  value={formData.status}
+                  options={[
+                    { value: 'active', label: 'active' },
+                    { value: 'inactive', label: 'inactive' },
+                  ]}
+                  onChange={(nextStatus) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: nextStatus || 'active',
+                    }))
+                  }
+                  placeholder="Select Status"
+                  searchPlaceholder="Search status..."
+                  ariaLabel="Status"
+                />
+              </div>
 
-                  <div className="event-temple-remove-wrap">
-                    <button
-                      type="button"
-                      className="icon-circle-btn is-danger"
-                      onClick={() => handleRemoveKovilRow(idx)}
-                      disabled={formData.kovil.length <= 1}
-                      title="Remove kovil"
-                      aria-label={`Remove kovil row ${idx + 1}`}
-                    >
-                      <TrashIcon className="icon-circle-svg" />
-                    </button>
+              <div className="form-field">
+                <label className="form-label" htmlFor="monthly-image-file">
+                  Upload Pooja Image (Optional)
+                </label>
+                <input
+                  id="monthly-image-file"
+                  type="file"
+                  accept="image/*"
+                  className="form-input"
+                  onChange={handleImageFileChange}
+                />
+              </div>
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="monthly-image-url">
+                  Or Image URL (Optional)
+                </label>
+                <input
+                  id="monthly-image-url"
+                  name="image"
+                  type="text"
+                  className="form-input"
+                  placeholder="Leave blank if not needed"
+                  value={formData.image}
+                  onChange={handleFieldChange}
+                />
+              </div>
+
+              {activeImagePreview && (
+                <div className="form-field form-field-full">
+                  <div className="support-payment-pending">
+                    <img
+                      src={activeImagePreview}
+                      alt={formData.poojaname || 'Monthly pooja image preview'}
+                    />
+                    <div>
+                      <div>
+                        {imageSelection?.file
+                          ? `Selected: ${imageSelection.file.name}`
+                          : 'Saved Pooja Image Preview'}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleClearImage}
+                      >
+                        Remove Image
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))}
+              )}
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="monthly-pooja-desc">
+                  Description <span className="form-required">*</span>
+                </label>
+                <textarea
+                  id="monthly-pooja-desc"
+                  name="description"
+                  rows="3"
+                  className={`form-textarea ${errors.description ? 'has-error' : ''}`}
+                  placeholder="e.g., Sashti is another day of importance..."
+                  value={formData.description}
+                  onChange={handleFieldChange}
+                />
+                {errors.description && (
+                  <span className="form-error-text">{errors.description}</span>
+                )}
+              </div>
             </div>
 
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={onCancel}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
-                {isEditing ? 'Update Monthly Pooja' : 'Save Monthly Pooja'}
+              <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? 'Saving...'
+                  : isEditing
+                    ? 'Update Monthly Pooja'
+                    : 'Save Monthly Pooja'}
               </button>
             </div>
           </form>

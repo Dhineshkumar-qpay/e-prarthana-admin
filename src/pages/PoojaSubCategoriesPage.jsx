@@ -6,27 +6,38 @@ import { TableToolbar } from '../components/TableToolbar';
 export function PoojaSubCategoriesPage({
   categories,
   subCategories,
+  selectedCategoryId = '',
+  isLoading = false,
   globalSearch,
   defaultPageSize = 10,
+  onSelectCategoryFilter,
   onAddSubCategory,
   onViewSubCategory,
   onEditSubCategory,
   onDeleteSubCategory,
 }) {
-  const [mainCategoryFilter, setMainCategoryFilter] = useState('');
+  const [draftCategoryId, setDraftCategoryId] = useState(
+    () => String(selectedCategoryId || '')
+  );
   const [tableSearch, setTableSearch] = useState('');
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [currentPage, setCurrentPage] = useState(1);
-  const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
 
-  const getMainCategoryName = (mainCategoryId) =>
-    categoryNameMap.get(mainCategoryId) || 'Unassigned';
+  const categoryNameMap = new Map(
+    categories.map((c) => [String(c.id), c.categoryname || c.name])
+  );
+
+  const getMainCategoryName = (categoryid) =>
+    categoryNameMap.get(String(categoryid)) || 'Unassigned';
 
   const filteredSubCategories = subCategories.filter((item) => {
-    if (mainCategoryFilter && item.mainCategoryId !== mainCategoryFilter) return false;
+    const itemCategoryId = String(item.categoryid ?? item.mainCategoryId ?? '');
+    if (selectedCategoryId && itemCategoryId !== String(selectedCategoryId)) {
+      return false;
+    }
 
-    const mainName = getMainCategoryName(item.mainCategoryId).toLowerCase();
-    const itemName = item.name.toLowerCase();
+    const mainName = getMainCategoryName(itemCategoryId).toLowerCase();
+    const itemName = (item.subcategoryname || item.name || '').toLowerCase();
     const qGlobal = (globalSearch || '').trim().toLowerCase();
     const qTable = tableSearch.trim().toLowerCase();
 
@@ -55,19 +66,34 @@ export function PoojaSubCategoriesPage({
         <div className="filter-bar-right">
           <SearchableSelect
             variant="toolbar"
-            value={mainCategoryFilter}
+            value={draftCategoryId}
             options={[
               { value: '', label: 'All Main Categories' },
-              ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
+              ...categories.map((cat) => ({
+                value: String(cat.id),
+                label: cat.categoryname || cat.name,
+              })),
             ]}
             onChange={(nextId) => {
-              setMainCategoryFilter(nextId);
-              setCurrentPage(1);
+              setDraftCategoryId(nextId);
             }}
             placeholder="All Main Categories"
             searchPlaceholder="Search main category..."
             ariaLabel="Filter by main category"
           />
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setCurrentPage(1);
+              if (onSelectCategoryFilter) {
+                onSelectCategoryFilter(draftCategoryId);
+              }
+            }}
+          >
+            Fetch
+          </button>
 
           <button
             type="button"
@@ -95,7 +121,12 @@ export function PoojaSubCategoriesPage({
           }}
         />
         <div className="table-scroll">
-          {pagedSubCategories.length === 0 ? (
+          {isLoading ? (
+            <div className="empty-state">
+              <p className="empty-state-title">Loading Sub Categories...</p>
+              <p>Fetching subcategory records from the server.</p>
+            </div>
+          ) : pagedSubCategories.length === 0 ? (
             <div className="empty-state">
               <p className="empty-state-title">No Sub Categories Found</p>
               <p>Try clearing your filters or click Add Sub Category.</p>
@@ -111,54 +142,62 @@ export function PoojaSubCategoriesPage({
                 </tr>
               </thead>
               <tbody>
-                {pagedSubCategories.map((item, idx) => (
-                  <tr key={item.id}>
-                    <td className="table-sno-col">{startIndex + idx + 1}</td>
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-view"
-                          onClick={() => onViewSubCategory(item)}
-                          title="View sub category"
-                          aria-label={`View ${item.name}`}
-                        >
-                          <EyeIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn"
-                          onClick={() => onEditSubCategory(item)}
-                          title="Edit sub category"
-                          aria-label={`Edit ${item.name}`}
-                        >
-                          <EditIcon className="icon-circle-svg" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-circle-btn is-danger"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Are you sure you want to delete sub category "${item.name}"?`
-                              )
-                            ) {
-                              onDeleteSubCategory(item.id, item.name);
-                            }
-                          }}
-                          title="Delete sub category"
-                          aria-label={`Delete ${item.name}`}
-                        >
-                          <TrashIcon className="icon-circle-svg" />
-                        </button>
-                      </div>
-                    </td>
-                    <td>{getMainCategoryName(item.mainCategoryId)}</td>
-                    <td>
-                      <div className="table-primary-cell">{item.name}</div>
-                    </td>
-                  </tr>
-                ))}
+                {pagedSubCategories.map((item, idx) => {
+                  const subName = item.subcategoryname || item.name;
+                  const catId = item.categoryid ?? item.mainCategoryId;
+                  return (
+                    <tr key={item.id}>
+                      <td className="table-sno-col">{startIndex + idx + 1}</td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-view"
+                            onClick={() => onViewSubCategory(item)}
+                            title="View sub category"
+                            aria-label={`View ${subName}`}
+                          >
+                            <EyeIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn"
+                            onClick={() => onEditSubCategory(item)}
+                            title="Edit sub category"
+                            aria-label={`Edit ${subName}`}
+                          >
+                            <EditIcon className="icon-circle-svg" />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-circle-btn is-danger"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Are you sure you want to delete sub category "${subName}"?`
+                                )
+                              ) {
+                                onDeleteSubCategory(item.id, subName);
+                              }
+                            }}
+                            title="Delete sub category"
+                            aria-label={`Delete ${subName}`}
+                          >
+                            <TrashIcon className="icon-circle-svg" />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-cell-clamp">
+                          {getMainCategoryName(catId)}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-primary-cell">{subName}</div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

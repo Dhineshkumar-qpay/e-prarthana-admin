@@ -6,6 +6,8 @@ export function DetailViewPage({
   fields = [],
   eventTemples,
   packageTemples,
+  linkedTemples,
+  linkedTemplesLoading = false,
   raasiStars,
   monthlyKovils,
   dailyTemples,
@@ -188,6 +190,53 @@ export function DetailViewPage({
                 </div>
               )}
 
+              {Array.isArray(linkedTemples) && (
+                <div className="gvt-subsection">
+                  <div className="gvt-section-band">
+                    Mapped Temples ({linkedTemples.length})
+                  </div>
+
+                  {linkedTemplesLoading ? (
+                    <div className="gvt-empty-box">Loading temples for this pooja...</div>
+                  ) : linkedTemples.length === 0 ? (
+                    <div className="gvt-empty-box">No temples mapped to this pooja.</div>
+                  ) : (
+                    <div className="gvt-table-wrap">
+                      <table className="gvt-subtable">
+                        <thead>
+                          <tr>
+                            <th className="table-sno-col">S.No</th>
+                            <th>Temple Name</th>
+                            <th>Deity</th>
+                            <th>Location</th>
+                            <th>Description</th>
+                            <th>Price</th>
+                            <th>Pooja Date</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {linkedTemples.map((t, idx) => (
+                            <tr key={`gvt-linked-t-${t.id || idx}`}>
+                              <td className="table-sno-col">{idx + 1}</td>
+                              <td className="gvt-subtable-name">
+                                {t.templename || '—'}
+                              </td>
+                              <td>{t.diety || t.maindiety || '—'}</td>
+                              <td>{t.location || '—'}</td>
+                              <td>{t.description || '—'}</td>
+                              <td className="price-tag">
+                                {t.price ? `₹${t.price}` : '—'}
+                              </td>
+                              <td>{t.poojadate || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {Array.isArray(raasiStars) && (
                 <div className="gvt-subsection">
                   <div className="gvt-section-band">
@@ -270,7 +319,8 @@ export function DetailViewPage({
                         <thead>
                           <tr>
                             <th className="table-sno-col">S.No</th>
-                            <th>Temple</th>
+                            <th>Temple Name</th>
+                            <th>Location</th>
                             <th>Price</th>
                           </tr>
                         </thead>
@@ -278,8 +328,13 @@ export function DetailViewPage({
                           {dailyTemples.map((t, idx) => (
                             <tr key={`gvt-daily-${idx}`}>
                               <td className="table-sno-col">{idx + 1}</td>
-                              <td className="gvt-subtable-name">{t.temple || '—'}</td>
-                              <td className="price-tag">{t.price ? `₹${t.price}` : '—'}</td>
+                              <td className="gvt-subtable-name">
+                                {t.templename || t.temple || '—'}
+                              </td>
+                              <td>{t.location || '—'}</td>
+                              <td className="price-tag">
+                                {t.price ? `₹${t.price}` : '—'}
+                              </td>
                             </tr>
                           ))}
                         </tbody>

@@ -150,10 +150,12 @@ export function FastingDaysPage({
                     <td>{item.fastingday}</td>
                     <td>{`${item.fastingdate} ${item.fastingmonth}`}</td>
                     <td>
-                      {(Array.isArray(item.temples) ? item.temples : [])
-                        .map(getTempleDetails)
-                        .filter(Boolean)
-                        .join('; ') || '—'}
+                      <div className="table-cell-clamp">
+                        {(Array.isArray(item.temples) ? item.temples : [])
+                          .map(getTempleDetails)
+                          .filter(Boolean)
+                          .join('; ') || '—'}
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -21,6 +21,12 @@ export function SearchableSelect({
   allowClear = false,
   allowCustom = false,
   emptyMessage = 'No matching options',
+  selectedLabel = '',
+  isLoading = false,
+  loadingMessage = 'Searching...',
+  skipLocalFilter = false,
+  onSearchChange,
+  hideChevron = false,
   ariaLabel,
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -33,17 +39,25 @@ export function SearchableSelect({
   const normalizedOptions = useMemo(() => normalizeOptions(options), [options]);
 
   const filteredOptions = useMemo(() => {
+    if (skipLocalFilter) return normalizedOptions;
     const q = searchTerm.trim().toLowerCase();
     if (!q) return normalizedOptions;
     return normalizedOptions.filter(
       (opt) =>
-        opt.label.toLowerCase().includes(q) ||
-        opt.value.toLowerCase().includes(q)
+        String(opt.label || '').toLowerCase().includes(q) ||
+        String(opt.value || '').toLowerCase().includes(q)
     );
-  }, [normalizedOptions, searchTerm]);
+  }, [normalizedOptions, searchTerm, skipLocalFilter]);
 
-  const selectedOption = normalizedOptions.find((opt) => opt.value === value);
-  const displayLabel = selectedOption ? selectedOption.label : value || '';
+  const selectedOption = normalizedOptions.find(
+    (opt) => String(opt.value) === String(value)
+  );
+  const displayLabel = selectedOption
+    ? selectedOption.label
+    : value
+      ? selectedLabel || value
+      : '';
+
 
   const trimmedSearch = searchTerm.trim();
   const canUseCustom =
@@ -76,6 +90,7 @@ export function SearchableSelect({
       if (next) {
         setSearchTerm('');
         setHighlightedIndex(0);
+        if (onSearchChange) onSearchChange('');
       }
       return next;
     });
@@ -85,6 +100,7 @@ export function SearchableSelect({
     onChange(nextVal);
     setIsOpen(false);
     setSearchTerm('');
+    if (onSearchChange) onSearchChange('');
   };
 
   const handleClear = (e) => {
@@ -92,6 +108,7 @@ export function SearchableSelect({
     onChange('');
     setSearchTerm('');
     setIsOpen(false);
+    if (onSearchChange) onSearchChange('');
   };
 
   const handleKeyDown = (e) => {
@@ -134,9 +151,8 @@ export function SearchableSelect({
   return (
     <div
       ref={containerRef}
-      className={`ss-container ${variant === 'toolbar' ? 'is-toolbar' : ''} ${
-        compact ? 'is-compact' : ''
-      }`}
+      className={`ss-container ${variant === 'toolbar' ? 'is-toolbar' : ''} ${compact ? 'is-compact' : ''
+        }`}
       onKeyDown={handleKeyDown}
     >
       <button
@@ -168,7 +184,11 @@ export function SearchableSelect({
               &times;
             </span>
           )}
-          <ChevronDownIcon className={`ss-chevron ${isOpen ? 'is-open' : ''}`} />
+          {!hideChevron && (
+            <ChevronDownIcon
+              className={`ss-chevron ${isOpen ? 'is-open' : ''}`}
+            />
+          )}
         </span>
       </button>
 
@@ -183,32 +203,37 @@ export function SearchableSelect({
               placeholder={searchPlaceholder}
               value={searchTerm}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
+                const nextSearch = e.target.value;
+                setSearchTerm(nextSearch);
                 setHighlightedIndex(0);
+                if (onSearchChange) onSearchChange(nextSearch);
               }}
             />
           </div>
 
           <div className="ss-options-list">
-            {filteredOptions.map((opt, idx) => {
-              const isSelected = opt.value === value;
-              const isHighlighted = idx === highlightedIndex;
-              return (
-                <button
-                  key={`${opt.value}-${idx}`}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  className={`ss-option ${isSelected ? 'is-selected' : ''} ${
-                    !isSelected && isHighlighted ? 'is-highlighted' : ''
-                  }`}
-                  onMouseEnter={() => setHighlightedIndex(idx)}
-                  onClick={() => handleSelectOption(opt.value)}
-                >
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
+            {isLoading && filteredOptions.length === 0 ? (
+              <div className="ss-empty">{loadingMessage}</div>
+            ) : (
+              filteredOptions.map((opt, idx) => {
+                const isSelected = String(opt.value) === String(value);
+                const isHighlighted = idx === highlightedIndex;
+                return (
+                  <button
+                    key={`${opt.value}-${idx}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`ss-option ${isSelected ? 'is-selected' : ''} ${!isSelected && isHighlighted ? 'is-highlighted' : ''
+                      }`}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onClick={() => handleSelectOption(opt.value)}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })
+            )}
 
             {canUseCustom && (
               <button
@@ -220,7 +245,7 @@ export function SearchableSelect({
               </button>
             )}
 
-            {filteredOptions.length === 0 && !canUseCustom && (
+            {!isLoading && filteredOptions.length === 0 && !canUseCustom && (
               <div className="ss-empty">{emptyMessage}</div>
             )}
           </div>
